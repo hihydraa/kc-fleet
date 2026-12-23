@@ -6,6 +6,7 @@ const ITEMS = [
   { href: '/', label: 'ภาพรวม' },
   { href: '/companies', label: 'บริษัทลูกค้า' },
   { href: '/vehicles', label: 'ทะเบียนรถ' },
+  { href: '/invoices', label: 'บิลจาก Vansale' },
   { href: '/tags', label: 'ออกแท็ก RFID' },
   { href: '/credit', label: 'ซิงก์วงเงิน Vansale' },
 ];
