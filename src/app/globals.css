@@ -64,3 +64,41 @@ nav.side .who{margin-top:18px;padding:12px 18px 0;border-top:1px solid var(--lin
 nav.side .who b{display:block;font-size:12.5px}
 nav.side .who span{display:block;font-size:11px;color:var(--dim);margin-bottom:5px}
 nav.side .who button{font-size:11.5px}
+
+/* ---- forecourt ---- */
+.pumps{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(248px,1fr));margin-bottom:18px}
+.pump{background:#fff;border:1px solid var(--line);border-radius:12px;padding:14px 16px 16px;
+  border-top:5px solid var(--line);min-height:180px;display:flex;flex-direction:column}
+.pump-head{display:flex;align-items:baseline;gap:8px;font-size:12px;color:var(--dim);margin-bottom:8px}
+.pump-head b{font-size:17px;color:var(--tx)}
+.pump-head em{margin-left:auto;font-style:normal;font-size:11px}
+.pump-wait{flex:1;display:flex;align-items:center;justify-content:center;color:#aeb6c0;font-size:15px}
+.pump.idle{border-top-color:#dfe3e8;background:#fbfcfd}
+.pump.GREEN{border-top-color:var(--ok)}
+.pump.AMBER{border-top-color:var(--warn)}
+.pump.RED{border-top-color:var(--bad);background:#fffafa}
+.pump.UNKNOWN{border-top-color:#9aa3ad}
+.pump-state{font-size:21px;font-weight:700;line-height:1.25}
+.pump.GREEN .pump-state{color:var(--ok)}
+.pump.AMBER .pump-state{color:var(--warn)}
+.pump.RED .pump-state{color:var(--bad)}
+.pump-plate{font-size:25px;font-weight:700;letter-spacing:.5px;margin-top:6px}
+.pump-co{font-size:13.5px;color:var(--dim)}
+.pump-fig{font-size:14px;margin-top:8px}
+.pump-fig b{font-size:17px}
+.pump-age{font-size:11.5px;color:var(--dim);margin-top:2px}
+.pump-age.stale{color:var(--warn);font-weight:600}
+.pump-note{font-size:12px;color:var(--dim);margin-top:8px;line-height:1.55}
+.pump-actions{margin-top:auto;padding-top:12px;display:flex;flex-direction:column;gap:7px}
+.pump-actions form{display:flex;flex-direction:column;gap:6px}
+.pump-actions button{padding:11px 14px;font-size:14px}
+.pump-finish{margin-top:auto;padding-top:12px;display:flex;flex-direction:column;gap:7px}
+.pump-finish button{padding:11px 14px;font-size:14px}
+.pump-ovr{margin-top:10px;font-size:11.5px;color:var(--bad);background:#fbeae8;
+  border-radius:6px;padding:6px 9px}
+@media (max-width:700px){
+  .pumps{grid-template-columns:1fr}
+  .pump-plate{font-size:30px}
+}
+code{background:#eef1f5;border-radius:4px;padding:1px 5px;font-size:12px;
+  font-family:ui-monospace,SFMono-Regular,Menlo,monospace}

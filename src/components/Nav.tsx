@@ -4,6 +4,7 @@ import { ROLE_LABEL, type Role } from '@/lib/roles';
 
 const ITEMS = [
   { href: '/', label: 'ภาพรวม' },
+  { href: '/forecourt', label: 'จอหน้าลาน' },
   { href: '/companies', label: 'บริษัทลูกค้า' },
   { href: '/vehicles', label: 'ทะเบียนรถ' },
   { href: '/invoices', label: 'บิลจาก Vansale' },
