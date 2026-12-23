@@ -61,3 +61,13 @@ export async function q1<T extends QueryResultRow = QueryResultRow>(
   const rows = await q<T>(text, params);
   return rows[0] ?? null;
 }
+
+/**
+ * Run a whole SQL script (many statements, transaction control included).
+ * node-postgres uses the simple query protocol when no parameter array is
+ * passed, which is the only way a multi-statement script runs in one go.
+ * Never call this with text built from user input.
+ */
+export async function exec(sql: string): Promise<void> {
+  await getPool().query(sql);
+}
