@@ -1,4 +1,6 @@
 import Link from 'next/link';
+import { logout } from '@/app/login/actions';
+import { ROLE_LABEL, type Role } from '@/lib/roles';
 
 const ITEMS = [
   { href: '/', label: 'ภาพรวม' },
@@ -8,7 +10,13 @@ const ITEMS = [
   { href: '/credit', label: 'ซิงก์วงเงิน Vansale' },
 ];
 
-export default function Nav({ active }: { active: string }) {
+export default function Nav({
+  active,
+  user,
+}: {
+  active: string;
+  user: { username: string; display_name: string | null; role: Role };
+}) {
   return (
     <nav className="side">
       <div className="brand">
@@ -20,6 +28,14 @@ export default function Nav({ active }: { active: string }) {
           {i.label}
         </Link>
       ))}
+      {user.role === 'SUPERADMIN' && (
+        <Link href="/users" className={active === '/users' ? 'on' : ''}>ผู้ใช้งาน</Link>
+      )}
+      <div className="who">
+        <b>{user.display_name || user.username}</b>
+        <span>{ROLE_LABEL[user.role]}</span>
+        <form action={logout}><button type="submit" className="link">ออกจากระบบ</button></form>
+      </div>
     </nav>
   );
 }

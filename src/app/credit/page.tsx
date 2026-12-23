@@ -1,4 +1,5 @@
 import Nav from '@/components/Nav';
+import { requireUser, canEdit } from '@/lib/auth';
 import { q } from '@/lib/db';
 import { money, freshness, STATUS_LABEL, type CreditStatus } from '@/lib/credit';
 import { importSnapshots } from './actions';
@@ -14,6 +15,8 @@ type Row = {
 type Log = { id: string; action: string; after: Record<string, unknown> | null; at: string };
 
 export default async function Credit() {
+  const me = await requireUser();
+  const editable = canEdit(me);
   const rows = await q<Row>(`select * from company_credit where active order by name`);
   const logs = await q<Log>(
     `select id, action, after, at from audit_log
@@ -22,7 +25,7 @@ export default async function Credit() {
 
   return (
     <div className="shell">
-      <Nav active="/credit" />
+      <Nav active="/credit" user={me} />
       <main>
         <h1>ซิงก์วงเงินจาก Vansale</h1>
         <p className="lede">
@@ -30,7 +33,7 @@ export default async function Credit() {
           เพื่อให้จอหน้าลานตอบได้ทันทีโดยไม่ต้องรอ Vansale ทุกครั้ง — และเพื่อให้รู้เสมอว่าตัวเลขเก่าแค่ไหน
         </p>
 
-        <div className="card">
+        {editable && (<div className="card">
           <h2 style={{ marginTop: 0 }}>นำเข้าจากปุ่ม &ldquo;ส่งออกเครดิตคงเหลือ&rdquo;</h2>
           <form action={importSnapshots}>
             <label>
@@ -47,7 +50,7 @@ export default async function Credit() {
             ถ้ารหัสลูกค้าไม่ตรงกับที่ตั้งไว้ในหน้าบริษัท แถวนั้นจะไม่ถูกนำเข้าและจะถูกบันทึกไว้ในประวัติด้านล่าง
             ขั้นต่อไปคือให้ worker ดึงอัตโนมัติแทนการวางมือ แต่การวางมือใช้ได้ตั้งแต่วันนี้
           </p>
-        </div>
+        </div>)}
 
         <h2>สำเนาล่าสุด</h2>
         <div className="card" style={{ padding: 0 }}>

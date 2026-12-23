@@ -3,10 +3,12 @@
 import { revalidatePath } from 'next/cache';
 import { q, q1 } from '@/lib/db';
 import { audit } from '@/lib/audit';
+import { requireEditor } from '@/lib/auth';
 
 const str = (fd: FormData, k: string) => String(fd.get(k) ?? '').trim();
 
 export async function createVehicle(fd: FormData) {
+  const me = await requireEditor();
   const companyId = str(fd, 'company_id');
   const plate = str(fd, 'plate');
   if (!companyId || !plate) return;
@@ -18,7 +20,7 @@ export async function createVehicle(fd: FormData) {
      returning id`,
     [companyId, plate, str(fd, 'vehicle_type'), str(fd, 'note')]
   );
-  if (row) await audit({ action: 'create', entity: 'vehicle', entityId: row.id, after: { plate, companyId } });
+  if (row) await audit({ actor: me.username, action: 'create', entity: 'vehicle', entityId: row.id, after: { plate, companyId } });
   revalidatePath('/vehicles');
   revalidatePath('/');
 }
@@ -28,6 +30,7 @@ export async function createVehicle(fd: FormData) {
  * Registering 100 vehicles one form at a time is how F0 slips a week.
  */
 export async function bulkAddVehicles(fd: FormData) {
+  const me = await requireEditor();
   const companyId = str(fd, 'company_id');
   const type = str(fd, 'vehicle_type');
   const raw = String(fd.get('plates') ?? '');
@@ -48,6 +51,7 @@ export async function bulkAddVehicles(fd: FormData) {
     [companyId, plates, type]
   );
   await audit({
+    actor: me.username,
     action: 'bulk_create',
     entity: 'vehicle',
     entityId: companyId,
@@ -58,12 +62,13 @@ export async function bulkAddVehicles(fd: FormData) {
 }
 
 export async function setVehicleStatus(fd: FormData) {
+  const me = await requireEditor();
   const id = str(fd, 'id');
   const status = str(fd, 'status');
   if (!id || !['ACTIVE', 'INACTIVE'].includes(status)) return;
   const before = await q1(`select id, plate, status from vehicles where id = $1`, [id]);
   await q(`update vehicles set status = $2::vehicle_status where id = $1`, [id, status]);
-  await audit({ action: 'status', entity: 'vehicle', entityId: id, before, after: { status } });
+  await audit({ actor: me.username, action: 'status', entity: 'vehicle', entityId: id, before, after: { status } });
   revalidatePath('/vehicles');
   revalidatePath('/');
 }

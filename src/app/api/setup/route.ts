@@ -2,19 +2,22 @@ import { NextResponse } from 'next/server';
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { exec, q1 } from '@/lib/db';
+import { hashPassword, passwordProblem, hasAnyUser } from '@/lib/auth';
 
 export const dynamic = 'force-dynamic';
 export const maxDuration = 60;
 
 /**
- * One-time setup: creates the schema, optionally loads sample data.
+ * One-time setup: creates the schema and the first superadmin.
  *
  * Exists because hosted SQL consoles often refuse a multi-statement script
  * ("cannot insert multiple commands into a prepared statement"), which leaves
  * an operator with no way to create the schema without installing psql.
  *
- * Protected by FLEET_API_KEY, sent as a header so the secret never lands in a
- * URL or a server access log.
+ * Guarded two ways: FLEET_API_KEY must match, and the account it creates is
+ * only ever the FIRST one. Once any user exists this route can no longer mint
+ * an administrator, so leaving it deployed does not leave a back door open.
+ * The key travels in a header, so it never lands in a URL or an access log.
  */
 export async function POST(req: Request) {
   const key = process.env.FLEET_API_KEY;
@@ -29,15 +32,19 @@ export async function POST(req: Request) {
   }
 
   let seed = false;
+  let username = '';
+  let password = '';
   try {
-    const body = (await req.json()) as { seed?: boolean };
+    const body = (await req.json()) as { seed?: boolean; username?: string; password?: string };
     seed = Boolean(body?.seed);
+    username = String(body?.username ?? '').trim().toLowerCase();
+    password = String(body?.password ?? '');
   } catch {
     /* no body is fine */
   }
 
   const steps: { file: string; ok: boolean; error?: string }[] = [];
-  const files = ['001_schema.sql', ...(seed ? ['002_seed.sql'] : [])];
+  const files = ['001_schema.sql', '003_auth.sql', ...(seed ? ['002_seed.sql'] : [])];
 
   for (const file of files) {
     try {
@@ -52,12 +59,46 @@ export async function POST(req: Request) {
       if (!already) break;
     }
   }
+  if (!steps.every((s) => s.ok)) {
+    return NextResponse.json({ ok: false, steps }, { status: 500 });
+  }
 
-  const counts = await q1<{ companies: string; vehicles: string }>(
+  let account: string | null = null;
+  if (username || password) {
+    if (await hasAnyUser()) {
+      return NextResponse.json(
+        {
+          ok: false,
+          steps,
+          error:
+            'มีผู้ใช้ในระบบแล้ว หน้านี้สร้างได้เฉพาะผู้ใช้คนแรกเท่านั้น ' +
+            'ถ้าต้องการเพิ่มผู้ใช้ ให้เข้าสู่ระบบแล้วไปหน้าผู้ใช้งาน',
+        },
+        { status: 409 }
+      );
+    }
+    if (!/^[a-z0-9._-]{3,32}$/.test(username)) {
+      return NextResponse.json(
+        { ok: false, steps, error: 'ชื่อผู้ใช้ใช้ได้เฉพาะ a-z 0-9 . _ - ยาว 3-32 ตัว' },
+        { status: 400 }
+      );
+    }
+    const bad = passwordProblem(password);
+    if (bad) return NextResponse.json({ ok: false, steps, error: bad }, { status: 400 });
+
+    await q1(
+      `insert into app_users (username, password_hash, display_name, role)
+       values ($1, $2, $3, 'SUPERADMIN')`,
+      [username, await hashPassword(password), 'ผู้ดูแลระบบ']
+    );
+    account = username;
+  }
+
+  const counts = await q1<{ companies: string; vehicles: string; users: string }>(
     `select (select count(*) from fleet_companies) as companies,
-            (select count(*) from vehicles)        as vehicles`
+            (select count(*) from vehicles)        as vehicles,
+            (select count(*) from app_users)       as users`
   ).catch(() => null);
 
-  const ok = steps.every((s) => s.ok);
-  return NextResponse.json({ ok, steps, counts }, { status: ok ? 200 : 500 });
+  return NextResponse.json({ ok: true, steps, counts, account });
 }

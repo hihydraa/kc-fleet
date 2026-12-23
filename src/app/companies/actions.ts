@@ -3,6 +3,7 @@
 import { revalidatePath } from 'next/cache';
 import { q, q1 } from '@/lib/db';
 import { audit } from '@/lib/audit';
+import { requireEditor } from '@/lib/auth';
 
 const str = (fd: FormData, k: string) => String(fd.get(k) ?? '').trim();
 const num = (fd: FormData, k: string, dflt = 0) => {
@@ -11,6 +12,7 @@ const num = (fd: FormData, k: string, dflt = 0) => {
 };
 
 export async function createCompany(fd: FormData) {
+  const me = await requireEditor();
   const code = str(fd, 'vansale_customer_code');
   const name = str(fd, 'name');
   if (!code || !name) return;
@@ -23,12 +25,13 @@ export async function createCompany(fd: FormData) {
      returning id`,
     [code, name, num(fd, 'credit_limit'), num(fd, 'credit_term_days'), str(fd, 'allocation_mode') || 'CONFIRM']
   );
-  if (row) await audit({ action: 'create', entity: 'fleet_company', entityId: row.id, after: { code, name } });
+  if (row) await audit({ actor: me.username, action: 'create', entity: 'fleet_company', entityId: row.id, after: { code, name } });
   revalidatePath('/companies');
   revalidatePath('/');
 }
 
 export async function updateCompany(fd: FormData) {
+  const me = await requireEditor();
   const id = str(fd, 'id');
   if (!id) return;
 
@@ -54,7 +57,7 @@ export async function updateCompany(fd: FormData) {
       fd.get('active') === 'on',
     ]
   );
-  await audit({ action: 'update', entity: 'fleet_company', entityId: id, before, after });
+  await audit({ actor: me.username, action: 'update', entity: 'fleet_company', entityId: id, before, after });
   revalidatePath('/companies');
   revalidatePath('/');
 }

@@ -1,4 +1,5 @@
 import Nav from '@/components/Nav';
+import { requireUser, canEdit } from '@/lib/auth';
 import { q } from '@/lib/db';
 import { createVehicle, bulkAddVehicles, setVehicleStatus } from './actions';
 
@@ -13,6 +14,8 @@ type V = {
 export default async function Vehicles({
   searchParams,
 }: { searchParams: Promise<{ company?: string; untagged?: string }> }) {
+  const me = await requireUser();
+  const editable = canEdit(me);
   const sp = await searchParams;
   const companies = await q<Co>(
     `select id, name, vansale_customer_code from fleet_companies where active order by name`
@@ -36,7 +39,7 @@ export default async function Vehicles({
 
   return (
     <div className="shell">
-      <Nav active="/vehicles" />
+      <Nav active="/vehicles" user={me} />
       <main>
         <h1>ทะเบียนรถ</h1>
         <p className="lede">
@@ -44,7 +47,7 @@ export default async function Vehicles({
           จึงต้องตรงกับที่ติดบนรถจริง ไม่ใช่ชื่อเล่นที่ลูกค้าเรียกกันเอง
         </p>
 
-        <div className="card">
+        {editable && (<div className="card">
           <h2 style={{ marginTop: 0 }}>เพิ่มทีละคัน</h2>
           <form action={createVehicle} className="row">
             <div className="fld">
@@ -59,9 +62,9 @@ export default async function Vehicles({
             <div className="fld"><label>หมายเหตุ</label><input name="note" /></div>
             <button type="submit">เพิ่ม</button>
           </form>
-        </div>
+        </div>)}
 
-        <div className="card">
+        {editable && (<div className="card">
           <h2 style={{ marginTop: 0 }}>เพิ่มทีละหลายคัน</h2>
           <form action={bulkAddVehicles}>
             <div className="row" style={{ marginBottom: 10 }}>
@@ -79,7 +82,7 @@ export default async function Vehicles({
             <div style={{ marginTop: 10 }}><button type="submit">เพิ่มทั้งหมด</button></div>
             <p className="note">ทะเบียนที่มีอยู่แล้วในบริษัทเดียวกันจะถูกข้าม ไม่สร้างซ้ำ</p>
           </form>
-        </div>
+        </div>)}
 
         <h2>
           รายการรถ ({rows.length})
@@ -93,7 +96,7 @@ export default async function Vehicles({
             <thead>
               <tr>
                 <th>ทะเบียน</th><th>บริษัท</th><th>ประเภท</th>
-                <th>แท็ก (EPC)</th><th>TID</th><th>สถานะ</th><th></th>
+                <th>แท็ก (EPC)</th><th>TID</th><th>สถานะ</th>{editable && <th></th>}
               </tr>
             </thead>
             <tbody>
@@ -106,7 +109,7 @@ export default async function Vehicles({
                              : <span style={{ color: 'var(--bad)' }}>ยังไม่ผูก</span>}</td>
                   <td>{v.tid ? <span className="tag">{v.tid}</span> : '—'}</td>
                   <td>{v.status === 'ACTIVE' ? 'ใช้งาน' : 'พักใช้งาน'}</td>
-                  <td>
+                  {editable && <td>
                     <form action={setVehicleStatus}>
                       <input type="hidden" name="id" value={v.id} />
                       <input type="hidden" name="status" value={v.status === 'ACTIVE' ? 'INACTIVE' : 'ACTIVE'} />
@@ -114,10 +117,10 @@ export default async function Vehicles({
                         {v.status === 'ACTIVE' ? 'พักใช้งาน' : 'เปิดใช้งาน'}
                       </button>
                     </form>
-                  </td>
+                  </td>}
                 </tr>
               ))}
-              {rows.length === 0 && <tr><td colSpan={7} className="empty">ไม่มีรถตามเงื่อนไขนี้</td></tr>}
+              {rows.length === 0 && <tr><td colSpan={editable ? 7 : 6} className="empty">ไม่มีรถตามเงื่อนไขนี้</td></tr>}
             </tbody>
           </table>
         </div>

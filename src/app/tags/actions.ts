@@ -3,11 +3,13 @@
 import { revalidatePath } from 'next/cache';
 import { q, q1 } from '@/lib/db';
 import { audit } from '@/lib/audit';
+import { requireEditor, requireUser } from '@/lib/auth';
 
 const str = (fd: FormData, k: string) => String(fd.get(k) ?? '').trim();
 
 /** Next EPC in the KCP-00001 series. Written onto the tag, then locked. */
 export async function nextEpc(): Promise<string> {
+  await requireUser();
   const prefix = process.env.EPC_PREFIX || 'KCP';
   const row = await q1<{ n: number }>(
     `select coalesce(max((substring(epc from '[0-9]+$'))::int), 0) + 1 as n
@@ -18,6 +20,7 @@ export async function nextEpc(): Promise<string> {
 }
 
 export async function bindTag(fd: FormData) {
+  const me = await requireEditor();
   const vehicleId = str(fd, 'vehicle_id');
   const tid = str(fd, 'tid').toUpperCase();
   if (!vehicleId || !tid) return;
@@ -39,6 +42,7 @@ export async function bindTag(fd: FormData) {
     [vehicleId, tid, epc, str(fd, 'created_by') || 'admin']
   );
   await audit({
+    actor: me.username,
     action: 'bind', entity: 'vehicle_tag', entityId: row?.id,
     after: { vehicleId, tid, epc, rebound: Boolean(seen) },
   });
@@ -48,6 +52,7 @@ export async function bindTag(fd: FormData) {
 }
 
 export async function unbindTag(fd: FormData) {
+  const me = await requireEditor();
   const id = str(fd, 'id');
   const reason = str(fd, 'reason');
   if (!id) return;
@@ -57,7 +62,7 @@ export async function unbindTag(fd: FormData) {
      where id = $1 and unbound_at is null`,
     [id, reason]
   );
-  await audit({ action: 'unbind', entity: 'vehicle_tag', entityId: id, before, after: { reason } });
+  await audit({ actor: me.username, action: 'unbind', entity: 'vehicle_tag', entityId: id, before, after: { reason } });
   revalidatePath('/tags');
   revalidatePath('/vehicles');
   revalidatePath('/');

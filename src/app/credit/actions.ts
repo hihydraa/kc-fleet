@@ -3,6 +3,7 @@
 import { revalidatePath } from 'next/cache';
 import { q } from '@/lib/db';
 import { audit } from '@/lib/audit';
+import { requireEditor } from '@/lib/auth';
 
 /** Header text in the Vansale export -> the field we store it in. */
 const FIELD_HINTS: { field: 'code' | 'limit' | 'remaining' | 'overdue' | 'days'; any: string[] }[] = [
@@ -30,6 +31,7 @@ function splitRow(line: string): string[] {
  * code usually means the code was mistyped when the company was set up.
  */
 export async function importSnapshots(fd: FormData) {
+  const me = await requireEditor();
   const raw = String(fd.get('csv') ?? '').trim();
   if (!raw) return;
 
@@ -46,7 +48,7 @@ export async function importSnapshots(fd: FormData) {
     }
   });
   if (idx.code === undefined || idx.remaining === undefined) {
-    await audit({ action: 'import_failed', entity: 'credit_snapshot', after: { header } });
+    await audit({ actor: me.username, action: 'import_failed', entity: 'credit_snapshot', after: { header } });
     revalidatePath('/credit');
     return;
   }
@@ -89,6 +91,7 @@ export async function importSnapshots(fd: FormData) {
   const known = new Set(inserted.map((r) => r.code));
   const unknown = codes.filter((c) => !known.has(c));
   await audit({
+    actor: me.username,
     action: 'import',
     entity: 'credit_snapshot',
     after: { rows: codes.length, imported: inserted.length, unknownCodes: unknown },

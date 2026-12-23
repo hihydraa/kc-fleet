@@ -1,4 +1,5 @@
 import Nav from '@/components/Nav';
+import { requireUser, canEdit } from '@/lib/auth';
 import { q } from '@/lib/db';
 import { money, ALLOC_LABEL } from '@/lib/credit';
 import { createCompany, updateCompany } from './actions';
@@ -16,6 +17,8 @@ const MODES = ['AUTO', 'CONFIRM', 'MANUAL'];
 export default async function Companies({
   searchParams,
 }: { searchParams: Promise<{ edit?: string }> }) {
+  const me = await requireUser();
+  const editable = canEdit(me);
   const { edit } = await searchParams;
   const rows = await q<Co>(`
     select c.*, (select count(*) from vehicles v where v.company_id = c.id) as vehicle_count
@@ -25,7 +28,7 @@ export default async function Companies({
 
   return (
     <div className="shell">
-      <Nav active="/companies" />
+      <Nav active="/companies" user={me} />
       <main>
         <h1>บริษัทลูกค้า</h1>
         <p className="lede">
@@ -33,7 +36,7 @@ export default async function Companies({
           ถ้ากรอกผิด วงเงินจะไปผูกกับลูกค้าผิดราย ตรวจให้ตรงกับที่อยู่ในระบบ Vansale ก่อนบันทึก
         </p>
 
-        {editing ? (
+        {editable && (editing ? (
           <div className="card">
             <h2 style={{ marginTop: 0 }}>แก้ไข {editing.name}</h2>
             <form action={updateCompany} className="row">
@@ -102,7 +105,7 @@ export default async function Companies({
               ต้องแก้เป็นนโยบายจริงก่อนเปิดใช้งาน
             </p>
           </div>
-        )}
+        ))}
 
         <div className="card" style={{ padding: 0 }}>
           <table>
@@ -110,7 +113,7 @@ export default async function Companies({
               <tr>
                 <th>รหัส Vansale</th><th>บริษัท</th><th className="num">รถ</th>
                 <th className="num">วงเงินตั้งต้น</th><th className="num">เทอม</th>
-                <th>โหมด</th><th>สถานะ</th><th></th>
+                <th>โหมด</th><th>สถานะ</th>{editable && <th></th>}
               </tr>
             </thead>
             <tbody>
@@ -123,10 +126,10 @@ export default async function Companies({
                   <td className="num">{r.credit_term_days} วัน</td>
                   <td>{ALLOC_LABEL[r.allocation_mode] ?? r.allocation_mode}</td>
                   <td>{r.active ? 'ใช้งาน' : 'ปิด'}</td>
-                  <td><a href={'/companies?edit=' + r.id}>แก้ไข</a></td>
+                  {editable && <td><a href={'/companies?edit=' + r.id}>แก้ไข</a></td>}
                 </tr>
               ))}
-              {rows.length === 0 && <tr><td colSpan={8} className="empty">ยังไม่มีข้อมูล</td></tr>}
+              {rows.length === 0 && <tr><td colSpan={editable ? 8 : 7} className="empty">ยังไม่มีข้อมูล</td></tr>}
             </tbody>
           </table>
         </div>

@@ -1,4 +1,5 @@
 import Nav from '@/components/Nav';
+import { requireUser } from '@/lib/auth';
 import { q } from '@/lib/db';
 import { money, freshness, STATUS_LABEL, ALLOC_LABEL, type CreditStatus } from '@/lib/credit';
 
@@ -18,6 +19,7 @@ type Row = {
 };
 
 export default async function Home() {
+  const me = await requireUser();
   const [stats] = await q<{
     companies: string; vehicles: string; tagged: string; untagged: string;
   }>(`
@@ -36,7 +38,7 @@ export default async function Home() {
 
   return (
     <div className="shell">
-      <Nav active="/" />
+      <Nav active="/" user={me} />
       <main>
         <h1>ภาพรวมฐานข้อมูลหลัก</h1>
         <p className="lede">

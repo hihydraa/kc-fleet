@@ -1,4 +1,5 @@
 import Nav from '@/components/Nav';
+import { requireUser, canEdit } from '@/lib/auth';
 import { q } from '@/lib/db';
 import { bindTag, unbindTag, nextEpc } from './actions';
 
@@ -11,6 +12,8 @@ type Bound = {
 };
 
 export default async function Tags() {
+  const me = await requireUser();
+  const editable = canEdit(me);
   const untagged = await q<Opt>(`
     select v.id, v.plate, c.name as company_name
     from vehicles v
@@ -27,11 +30,11 @@ export default async function Tags() {
     where t.unbound_at is null
     order by t.bound_at desc
   `);
-  const suggested = await nextEpc();
+  const suggested = editable ? await nextEpc() : "";
 
   return (
     <div className="shell">
-      <Nav active="/tags" />
+      <Nav active="/tags" user={me} />
       <main>
         <h1>ออกแท็ก RFID</h1>
         <p className="lede">
@@ -44,7 +47,7 @@ export default async function Tags() {
           ส่วน EPC มีไว้ให้คนอ่านรู้เรื่องเท่านั้น ถ้ามีคนเขียน EPC ปลอมให้ตรงกับของเรา TID จะไม่ตรงและระบบจับได้
         </div>
 
-        <div className="card">
+        {editable && (<div className="card">
           <h2 style={{ marginTop: 0 }}>ผูกแท็กเข้ากับรถ</h2>
           <form action={bindTag} className="row">
             <div className="fld">
@@ -77,7 +80,7 @@ export default async function Tags() {
             ถ้า TID นี้ยังผูกอยู่กับรถคันอื่น ระบบจะไม่บันทึกให้ — ให้ถอนการผูกของเดิมพร้อมระบุเหตุผลก่อน
             เพื่อให้ประวัติบอกได้ว่าแท็กย้ายคันเมื่อไหร่และทำไม
           </p>
-        </div>
+        </div>)}
 
         <h2>แท็กที่ใช้งานอยู่ ({bound.length})</h2>
         <div className="card" style={{ padding: 0 }}>
@@ -85,7 +88,7 @@ export default async function Tags() {
             <thead>
               <tr>
                 <th>EPC</th><th>TID</th><th>ทะเบียน</th><th>บริษัท</th>
-                <th>ผูกเมื่อ</th><th>โดย</th><th>ถอนการผูก</th>
+                <th>ผูกเมื่อ</th><th>โดย</th>{editable && <th>ถอนการผูก</th>}
               </tr>
             </thead>
             <tbody>
@@ -97,16 +100,16 @@ export default async function Tags() {
                   <td>{t.company_name}</td>
                   <td>{new Date(t.bound_at).toLocaleDateString('th-TH')}</td>
                   <td>{t.created_by ?? '—'}</td>
-                  <td>
+                  {editable && <td>
                     <form action={unbindTag} className="row" style={{ gap: 6 }}>
                       <input type="hidden" name="id" value={t.id} />
                       <input name="reason" placeholder="เหตุผล" style={{ width: 140 }} required />
                       <button type="submit" className="danger">ถอน</button>
                     </form>
-                  </td>
+                  </td>}
                 </tr>
               ))}
-              {bound.length === 0 && <tr><td colSpan={7} className="empty">ยังไม่มีแท็กที่ผูกไว้</td></tr>}
+              {bound.length === 0 && <tr><td colSpan={editable ? 7 : 6} className="empty">ยังไม่มีแท็กที่ผูกไว้</td></tr>}
             </tbody>
           </table>
         </div>
