@@ -20,9 +20,8 @@ type Row = {
 
 export default async function Home() {
   const me = await requireUser();
-  const [stats] = await q<{
-    companies: string; vehicles: string; tagged: string; untagged: string;
-  }>(`
+  const [[stats], rows] = await Promise.all([
+    q<{ companies: string; vehicles: string; tagged: string; untagged: string }>(`
     select
       (select count(*) from fleet_companies where active)                        as companies,
       (select count(*) from vehicles where status = 'ACTIVE')                    as vehicles,
@@ -30,11 +29,9 @@ export default async function Home() {
       (select count(*) from vehicles v where v.status = 'ACTIVE'
          and not exists (select 1 from vehicle_tags t
                          where t.vehicle_id = v.id and t.unbound_at is null))    as untagged
-  `);
-
-  const rows = await q<Row>(
-    `select * from company_credit where active order by credit_status, name`
-  );
+  `),
+    q<Row>(`select * from company_credit where active order by credit_status, name`),
+  ]);
 
   return (
     <div className="shell">

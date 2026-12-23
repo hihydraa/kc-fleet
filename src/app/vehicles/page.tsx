@@ -17,16 +17,14 @@ export default async function Vehicles({
   const me = await requireUser();
   const editable = canEdit(me);
   const sp = await searchParams;
-  const companies = await q<Co>(
-    `select id, name, vansale_customer_code from fleet_companies where active order by name`
-  );
-
   const where: string[] = [];
   const args: unknown[] = [];
   if (sp.company) { args.push(sp.company); where.push('v.company_id = $' + args.length); }
   if (sp.untagged === '1') where.push('t.id is null');
 
-  const rows = await q<V>(
+  const [companies, rows] = await Promise.all([
+    q<Co>(`select id, name, vansale_customer_code from fleet_companies where active order by name`),
+    q<V>(
     `select v.id, v.plate, v.vehicle_type, v.status,
             c.name as company_name, v.company_id, t.epc, t.tid
      from vehicles v
@@ -35,7 +33,8 @@ export default async function Vehicles({
      ${where.length ? 'where ' + where.join(' and ') : ''}
      order by c.name, v.plate`,
     args
-  );
+    ),
+  ]);
 
   return (
     <div className="shell">

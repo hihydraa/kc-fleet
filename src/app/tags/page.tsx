@@ -14,23 +14,23 @@ type Bound = {
 export default async function Tags() {
   const me = await requireUser();
   const editable = canEdit(me);
-  const untagged = await q<Opt>(`
+  const [untagged, bound, suggested] = await Promise.all([
+    q<Opt>(`
     select v.id, v.plate, c.name as company_name
     from vehicles v
     join fleet_companies c on c.id = v.company_id
     left join vehicle_tags t on t.vehicle_id = v.id and t.unbound_at is null
     where v.status = 'ACTIVE' and t.id is null
-    order by c.name, v.plate
-  `);
-  const bound = await q<Bound>(`
+      order by c.name, v.plate`),
+    q<Bound>(`
     select t.id, t.tid, t.epc, t.bound_at, v.plate, c.name as company_name, t.created_by
     from vehicle_tags t
     join vehicles v on v.id = t.vehicle_id
     join fleet_companies c on c.id = v.company_id
     where t.unbound_at is null
-    order by t.bound_at desc
-  `);
-  const suggested = editable ? await nextEpc() : "";
+      order by t.bound_at desc`),
+    editable ? nextEpc() : Promise.resolve(''),
+  ]);
 
   return (
     <div className="shell">

@@ -132,31 +132,63 @@ export async function attemptLogin(
 ): Promise<{ ok: true } | { ok: false; error: string }> {
   const name = username.trim().toLowerCase();
 
-  // Slow down guessing against one account without locking a real user out.
-  const recent = await q1<{ n: string }>(
-    `select count(*) as n from login_attempts
-     where username = $1 and ok = false and at > now() - interval '10 minutes'`,
+  // One round trip for both the lockout counter and the account. Every extra
+  // query here is a full network hop, and sign-in is where it is felt most.
+  const row = await q1<{
+    fails: string;
+    id: string | null;
+    password_hash: string | null;
+    active: boolean | null;
+  }>(
+    `select
+       (select count(*) from login_attempts la
+        where la.username = $1 and la.ok = false
+          and la.at > now() - interval '10 minutes') as fails,
+       u.id, u.password_hash, u.active
+     from (select 1) as anchor
+     left join app_users u on u.username = $1`,
     [name]
   );
-  if (Number(recent?.n ?? 0) >= 8) {
+
+  if (Number(row?.fails ?? 0) >= 8) {
     return { ok: false, error: 'ลองผิดหลายครั้งเกินไป กรุณารอสัก 10 นาที' };
   }
 
-  const row = await q1<{ id: string; password_hash: string; active: boolean }>(
-    `select id, password_hash, active from app_users where username = $1`,
-    [name]
-  );
-  const good = row?.active ? await verifyPassword(password, row.password_hash) : false;
-
-  await q(`insert into login_attempts (username, ok) values ($1, $2)`, [name, good]);
+  // Hash even when there is no such account, so a missing username cannot be
+  // told apart from a wrong password by how fast the answer comes back.
+  const stored =
+    row?.active && row.password_hash
+      ? row.password_hash
+      : 'scrypt$00000000000000000000000000000000$' + '0'.repeat(128);
+  const good = (await verifyPassword(password, stored)) && Boolean(row?.id) && Boolean(row?.active);
 
   if (!good) {
+    await q(`insert into login_attempts (username, ok) values ($1, false)`, [name]);
     // Same message whether the user exists or not: do not confirm usernames.
     return { ok: false, error: 'ชื่อผู้ใช้หรือรหัสผ่านไม่ถูกต้อง' };
   }
 
-  await q(`update app_users set last_login_at = now() where id = $1`, [row!.id]);
-  await createSession(row!.id, userAgent);
+  // Record the attempt, stamp the login and open the session in one statement.
+  const token = randomBytes(32).toString('base64url');
+  await q(
+    `with attempt as (
+       insert into login_attempts (username, ok) values ($1, true)
+     ), stamp as (
+       update app_users set last_login_at = now() where id = $2
+     )
+     insert into sessions (token, user_id, expires_at, user_agent)
+     values ($3, $2, now() + interval '7 days', $4)`,
+    [name, row!.id, token, userAgent?.slice(0, 300) ?? null]
+  );
+
+  const jar = await cookies();
+  jar.set(COOKIE, token, {
+    httpOnly: true,
+    sameSite: 'lax',
+    secure: process.env.NODE_ENV === 'production',
+    path: '/',
+    maxAge: SESSION_DAYS * 24 * 60 * 60,
+  });
   return { ok: true };
 }
 

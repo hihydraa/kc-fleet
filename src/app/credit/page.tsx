@@ -17,11 +17,11 @@ type Log = { id: string; action: string; after: Record<string, unknown> | null; 
 export default async function Credit() {
   const me = await requireUser();
   const editable = canEdit(me);
-  const rows = await q<Row>(`select * from company_credit where active order by name`);
-  const logs = await q<Log>(
-    `select id, action, after, at from audit_log
-     where entity = 'credit_snapshot' order by at desc limit 8`
-  );
+  const [rows, logs] = await Promise.all([
+    q<Row>(`select * from company_credit where active order by name`),
+    q<Log>(`select id, action, after, at from audit_log
+            where entity = 'credit_snapshot' order by at desc limit 8`),
+  ]);
 
   return (
     <div className="shell">
