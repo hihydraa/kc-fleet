@@ -10,6 +10,7 @@ const ITEMS = [
   { href: '/tags', label: 'ออกแท็ก RFID' },
   { href: '/credit', label: 'ซิงก์วงเงิน Vansale' },
   { href: '/slips', label: 'ตรวจสลิป' },
+  { href: '/allocations', label: 'ตัดรับชำระ' },
   { href: '/banks', label: 'บัญชีรับเงิน' },
 ];
 

@@ -72,7 +72,7 @@ export default async function Credit() {
                     <td className="num">{money(r.credit_limit)}</td>
                     <td className="num">{money(r.credit_remaining)}</td>
                     <td className="num">
-                      {Number(r.provisional_outstanding) > 0 ? '-' + money(r.provisional_outstanding) : '—'}
+                      {Number(r.provisional_outstanding) > 0 ? '+' + money(r.provisional_outstanding) : '—'}
                     </td>
                     <td className="num"><b>{money(r.available)}</b></td>
                     <td><span className={'pill ' + r.credit_status}><i />{STATUS_LABEL[r.credit_status]}</span></td>

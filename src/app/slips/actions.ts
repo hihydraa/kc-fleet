@@ -6,6 +6,7 @@ import { audit } from '@/lib/audit';
 import { requireEditor } from '@/lib/auth';
 import { verifySlip, sha256, isMock } from '@/lib/easyslip';
 import { runGuards } from '@/lib/slip-guards';
+import { draftForSlip } from '@/lib/allocation-db';
 
 export type SubmitState = {
   ok: boolean;
@@ -41,14 +42,16 @@ export async function submitSlip(_prev: SubmitState, fd: FormData): Promise<Subm
   const status = guard.ok ? 'ACCEPTED' : 'REJECTED';
   const reason = guard.ok ? null : guard.reason + (guard.detail ? ' — ' + guard.detail : '');
 
+  let slipId: string | null = null;
   try {
-    await q1(
+    const ins = await q1<{ id: string }>(
       `insert into payment_slips (
          trans_ref, company_id, amount, slip_datetime,
          sender_name, sender_bank, receiver_name, receiver_bank, receiver_masked,
          bank_account_id, image_sha256, image_name, verifier, raw, status,
          reject_reason, submitted_by)
-       values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17)`,
+       values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17)
+       returning id`,
       [
         data.transRef, companyId, data.amount, data.dateTime,
         data.senderName, data.senderBank, data.receiverName, data.receiverBank, data.receiverMasked,
@@ -57,6 +60,7 @@ export async function submitSlip(_prev: SubmitState, fd: FormData): Promise<Subm
         JSON.stringify(data.raw), status, reason, me.username,
       ]
     );
+    slipId = ins?.id ?? null;
   } catch (err) {
     // The unique index on trans_ref is the real duplicate guard, and it can
     // fire even when the check above passed, if two uploads race.
@@ -77,11 +81,27 @@ export async function submitSlip(_prev: SubmitState, fd: FormData): Promise<Subm
   if (!guard.ok) {
     return { ok: false, message: guard.reason, detail: guard.detail };
   }
+
+  // Accepted. Issue provisional credit and propose an allocation, but only if
+  // we know whose payment this is: a slip with no company cannot be matched to
+  // invoices, and guessing from the sender's name would be a guess about money.
+  let detail = 'ยังไม่ได้ระบุบริษัท จึงออกวงเงินชั่วคราวและเสนอการตัดบิลไม่ได้ — เลือกบริษัทแล้วส่งใหม่ หรือให้บัญชีจัดการเอง';
+  if (companyId && slipId) {
+    const out = await draftForSlip(slipId, companyId, data.amount, me.username);
+    detail = out.draftId
+      ? `ออกวงเงินชั่วคราวแล้ว · เสนอตัด ${out.lines} บิล รวม ${out.allocated.toLocaleString('th-TH')} บาท`
+        + (out.remainder > 0 ? ` · เหลือ ${out.remainder.toLocaleString('th-TH')} บาท` : '')
+        + (out.autoConfirmed ? ' · ยืนยันอัตโนมัติตามโหมดของบริษัท' : ' · รอบัญชีคอนเฟิร์ม')
+      : (out.note ?? 'ออกวงเงินชั่วคราวแล้ว');
+    if (out.note && out.draftId) detail += ' · ' + out.note;
+  }
+
+  revalidatePath('/allocations');
   return {
     ok: true,
     message: 'สลิปผ่านการตรวจ' + (isMock() ? ' (โหมดจำลอง)' : ''),
     amount: data.amount,
     transRef: data.transRef,
-    detail: 'ยังไม่ได้ตัดบิลและยังไม่ได้ออกวงเงินชั่วคราว — เป็นขั้นถัดไป',
+    detail,
   };
 }

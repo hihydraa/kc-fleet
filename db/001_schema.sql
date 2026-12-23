@@ -134,13 +134,16 @@ left join lateral (
 create view company_credit as
 select
   b.*,
-  b.credit_remaining - b.provisional_outstanding as available,
+  -- A customer who has paid owes less, so provisional credit RAISES the
+  -- usable limit. It is reversed once Vansale's own figure includes the
+  -- payment, so the money is never counted twice.
+  b.credit_remaining + b.provisional_outstanding as available,
   case
     when b.captured_at is null then 'UNKNOWN'
     when b.overdue_amount > 0 then 'RED'
-    when b.credit_remaining - b.provisional_outstanding <= 0 then 'RED'
+    when b.credit_remaining + b.provisional_outstanding <= 0 then 'RED'
     when b.credit_limit > 0
-     and b.credit_remaining - b.provisional_outstanding
+     and b.credit_remaining + b.provisional_outstanding
          < b.credit_limit * b.warn_threshold_pct / 100.0 then 'AMBER'
     else 'GREEN'
   end as credit_status
