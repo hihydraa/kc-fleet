@@ -26,16 +26,18 @@ export default function Nav({
     <nav className="side">
       <div className="brand">
         KC Fleet
-        <small>ฐานข้อมูลหลัก · F0</small>
+        <small>สาขาสีดา</small>
       </div>
+      <div className="routes">
       {ITEMS.map((i) => (
-        <Link key={i.href} href={i.href} className={i.href === active ? 'on' : ''}>
+        <Link aria-current={i.href === active ? 'page' : undefined} key={i.href} href={i.href} className={i.href === active ? 'on' : ''}>
           {i.label}
         </Link>
       ))}
       {user.role === 'SUPERADMIN' && (
         <Link href="/users" className={active === '/users' ? 'on' : ''}>ผู้ใช้งาน</Link>
       )}
+      </div>
       <div className="who">
         <b>{user.display_name || user.username}</b>
         <span>{ROLE_LABEL[user.role]}</span>
