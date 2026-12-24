@@ -24,25 +24,31 @@ export default function Nav({
 }) {
   return (
     <nav className="side">
-      <div className="brand">
-        KC Fleet
-        <small>สาขาสีดา</small>
-      </div>
+      <Link href="/" className="brand" aria-label="KC Petrol หน้าหลัก">
+        <img src="/kc-petrol.svg" width="86" height="44" alt="KC Petrol" />
+      </Link>
       <div className="routes">
-      {ITEMS.map((i) => (
-        <Link aria-current={i.href === active ? 'page' : undefined} key={i.href} href={i.href} className={i.href === active ? 'on' : ''}>
-          {i.label}
-        </Link>
-      ))}
-      {user.role === 'SUPERADMIN' && (
-        <Link href="/users" className={active === '/users' ? 'on' : ''}>ผู้ใช้งาน</Link>
-      )}
+        {ITEMS.slice(0, 4).map(i => (
+          <Link key={i.href} href={i.href} aria-current={i.href === active ? 'page' : undefined}>{i.label}</Link>
+        ))}
+        <details>
+          <summary className={ITEMS.slice(4).some(i => i.href === active) || active === '/users' ? 'on' : ''}>เมนูเพิ่มเติม</summary>
+          <div className="dropdown">
+            {ITEMS.slice(4).map(i => (
+              <Link key={i.href} href={i.href} aria-current={i.href === active ? 'page' : undefined}>{i.label}</Link>
+            ))}
+            {user.role === 'SUPERADMIN' && <Link href="/users">ผู้ใช้งาน</Link>}
+          </div>
+        </details>
       </div>
-      <div className="who">
-        <b>{user.display_name || user.username}</b>
-        <span>{ROLE_LABEL[user.role]}</span>
-        <form action={logout}><button type="submit" className="link">ออกจากระบบ</button></form>
-      </div>
+      <details className="who">
+        <summary aria-label="บัญชีผู้ใช้">{(user.display_name || user.username).slice(0, 2).toUpperCase()}</summary>
+        <div className="dropdown">
+          <b>{user.display_name || user.username}</b>
+          <span>{ROLE_LABEL[user.role]}</span>
+          <form action={logout}><button type="submit" className="link">ออกจากระบบ</button></form>
+        </div>
+      </details>
     </nav>
   );
 }
