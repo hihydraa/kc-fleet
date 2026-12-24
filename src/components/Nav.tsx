@@ -22,33 +22,46 @@ export default function Nav({
   active: string;
   user: { username: string; display_name: string | null; role: Role };
 }) {
+  const icons = [
+    'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z',
+    'M3 21h12M5 21V3h9v18M5 10h9M14 12h2q2 0 2 2v3a2 2 0 0 0 4 0V8l-4-4',
+    'M3 21h18M5 21V3h10v18M15 9h5v12M8 7h4M8 11h4M8 15h4',
+    'M5 18H2V5h12v13H9M14 9h5l3 5v4h-2M14 18h2M9 18a2 2 0 1 1-4 0 2 2 0 1 1 4 0M20 18a2 2 0 1 1-4 0 2 2 0 1 1 4 0',
+    'M5 21V3h14v18l-4-2-3 2-3-2zM9 8h6M9 12h6',
+    'M3 3h9l10 10-9 9L3 12zM8 8h.1',
+    'M3 9a9 9 0 0 1 16-3l2 3m0-5v5h-5M21 15a9 9 0 0 1-16 3l-2-3m0 5v-5h5',
+    'M5 3h14v18H5zM8 12l3 3 5-6',
+    'M2 5h20v14H2zM2 10h20M6 15h4',
+    'M2 9l10-6 10 6zM5 12v6M12 12v6M19 12v6M2 21h20',
+  ];
   return (
-    <nav className="side">
-      <Link href="/" className="brand" aria-label="KC Petrol หน้าหลัก">
-        <img src="/kc-petrol.svg" width="86" height="44" alt="KC Petrol" />
+    <nav className="side" aria-label="เมนูหลัก">
+      <Link href="/" className="brand">
+        <img src="/kc-petrol.svg" width="76" height="40" alt="KC Petrol" />
+        <span>KC Fleet<small>สาขาสีดา</small></span>
       </Link>
-      <div className="routes">
-        {ITEMS.slice(0, 4).map(i => (
-          <Link key={i.href} href={i.href} aria-current={i.href === active ? 'page' : undefined}>{i.label}</Link>
+      <input className="toggle" id="menu" type="checkbox" aria-label="แสดงเมนู" aria-controls="routes" />
+      <label htmlFor="menu">☰　เมนู</label>
+      <div id="routes">
+        {[[0,1],[2,3,5],[6,4,7,8,9]].map((group,n) => (
+          <section key={n}>
+            <small>{['งานหน้าลาน','ข้อมูลหลัก','เครดิตและบัญชี'][n]}</small>
+            {group.map(index => {
+              const item = ITEMS[index];
+              return <Link key={item.href} href={item.href} aria-current={active === item.href ? 'page' : undefined}>
+                <svg width="19" height="19" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="1.7" fill="none" strokeLinejoin="round" strokeLinecap="round" aria-hidden="true"><path d={icons[index]} /></svg>
+                {item.label}
+              </Link>;
+            })}
+          </section>
         ))}
-        <details>
-          <summary className={ITEMS.slice(4).some(i => i.href === active) || active === '/users' ? 'on' : ''}>เมนูเพิ่มเติม</summary>
-          <div className="dropdown">
-            {ITEMS.slice(4).map(i => (
-              <Link key={i.href} href={i.href} aria-current={i.href === active ? 'page' : undefined}>{i.label}</Link>
-            ))}
-            {user.role === 'SUPERADMIN' && <Link href="/users">ผู้ใช้งาน</Link>}
-          </div>
-        </details>
-      </div>
-      <details className="who">
-        <summary aria-label="บัญชีผู้ใช้">{(user.display_name || user.username).slice(0, 2).toUpperCase()}</summary>
-        <div className="dropdown">
+        {user.role === 'SUPERADMIN' && <Link href="/users" aria-current={active === '/users' ? 'page' : undefined}>จัดการผู้ใช้งาน</Link>}
+        <div className="who">
           <b>{user.display_name || user.username}</b>
-          <span>{ROLE_LABEL[user.role]}</span>
+          <small>{ROLE_LABEL[user.role]}</small>
           <form action={logout}><button type="submit" className="link">ออกจากระบบ</button></form>
         </div>
-      </details>
+      </div>
     </nav>
   );
 }
