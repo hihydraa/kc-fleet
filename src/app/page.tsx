@@ -18,14 +18,12 @@ type Row = {
   captured_at: string | null;
 };
 
-export default async function Home() {
+export default async function Home({ searchParams }: { searchParams: Promise<{ status?: string; q?: string }> }) {
   const me = await requireUser();
   const [[stats], rows] = await Promise.all([
-    q<{ companies: string; vehicles: string; tagged: string; untagged: string }>(`
+    q<{ vehicles: string; untagged: string }>(`
     select
-      (select count(*) from fleet_companies where active)                        as companies,
       (select count(*) from vehicles where status = 'ACTIVE')                    as vehicles,
-      (select count(*) from vehicle_tags where unbound_at is null)               as tagged,
       (select count(*) from vehicles v where v.status = 'ACTIVE'
          and not exists (select 1 from vehicle_tags t
                          where t.vehicle_id = v.id and t.unbound_at is null))    as untagged
@@ -33,33 +31,69 @@ export default async function Home() {
     q<Row>(`select * from company_credit where active order by credit_status, name`),
   ]);
 
+  const params = await searchParams;
+  const query = typeof params.q === 'string' ? params.q.trim() : '';
+  const vehicles = Number(stats.vehicles);
+  const missing = Number(stats.untagged);
+  const coverage = vehicles ? (vehicles - missing) * 100 / vehicles : 0;
+  const colors = { GREEN: '#098678', AMBER: '#efa523', RED: '#da485a', UNKNOWN: '#8999af' };
+  const statuses = Object.keys(colors) as CreditStatus[];
+  const filter = statuses.find(k => k === params.status);
+  const visible = rows.filter(r => (!filter || filter === r.credit_status) &&
+    (r.name + ' ' + r.vansale_customer_code).toLowerCase().includes(query.toLowerCase()));
+  const stale = rows.filter(r => freshness(r.captured_at).stale).length;
+  const url = (status?: string) => '/?' + new URLSearchParams({q: query, status: status || ''}) + '#credit';
+
   return (
     <div className="shell">
       <Nav active="/" user={me} />
       <main>
-        <h1>ภาพรวมฐานข้อมูลหลัก</h1>
-        <p className="lede">
-          ทุกอย่างในหน้านี้คือข้อมูลที่จอหน้าลานต้องใช้ตอนรถมาเติม ถ้ารถคันไหนยังไม่มีแท็ก
-          จอจะไม่มีอะไรให้แสดง ตัวเลขวงเงินทั้งหมดเป็นสำเนาจาก Vansale พร้อมเวลาที่ดึงมา
-        </p>
-
-        <div className="grid">
-          <div className="stat"><b>{stats.companies}</b><span>บริษัทลูกค้าที่ใช้งาน</span></div>
-          <div className="stat"><b>{stats.vehicles}</b><span>รถที่ใช้งาน</span></div>
-          <div className="stat"><b>{stats.tagged}</b><span>ผูกแท็กแล้ว</span></div>
-          <div className={Number(stats.untagged) > 0 ? 'stat alert' : 'stat'}>
-            <b>{stats.untagged}</b><span>ยังไม่ผูกแท็ก</span>
-          </div>
+        <header className="overview">
+          <div><small>KC FLEET　 /　 สีดา</small><h1>ภาพรวมการให้บริการ</h1></div>
+          <a href="/forecourt">เปิดจอหน้าลาน　↗</a>
+        </header>
+        <div className="metrics">
+          <a href="/companies">บริษัทที่ใช้งาน<b>{rows.length}</b></a>
+          <a href="/vehicles">รถที่ใช้งาน<b>{vehicles}</b></a>
+          <a href="/tags">รอผูกแท็ก<b className={missing ? 'stale' : ''}>{missing}</b></a>
+          <a href="/credit">ข้อมูลเก่าหรือขาด<b className={stale ? 'stale' : ''}>{stale} <small>บริษัท</small></b></a>
         </div>
-
-        {Number(stats.untagged) > 0 && (
-          <div className="warnbox">
-            ยังมีรถ {stats.untagged} คันที่ไม่มีแท็ก — รถเหล่านี้จะไม่ถูกระบบรู้จักที่หน้าลาน
-            ต้องผูกแท็กให้ครบก่อนเริ่ม shadow mode (ดูหน้า <b>ออกแท็ก RFID</b>)
-          </div>
-        )}
-
-        <h2>สถานะเครดิตรายบริษัท</h2>
+        <div className="charts">
+          <section className="card">
+            <h2>การผูกแท็ก RFID</h2>
+            <div className="coverage">
+              <div className="ring" style={{background: 'conic-gradient(#0b9386 '+coverage+'%, #e6edf5 0)'}}>
+                <b>{vehicles ? Math.floor(coverage)+'%' : '—'}</b>
+              </div>
+              <div>ผูกแล้ว <strong>{vehicles - missing} / {vehicles}</strong> คัน
+                <p>{!vehicles ? 'ยังไม่มีรถที่ใช้งาน' : missing ? 'ยังขาด '+missing+' คัน' : 'ผูกครบทุกคันแล้ว'}</p>
+                <a href="/tags">จัดการแท็ก →</a>
+              </div>
+            </div>
+          </section>
+          <section className="card">
+            <h2>เครดิตตามข้อมูลล่าสุด <small>เลือกแถบเพื่อดูรายชื่อ</small></h2>
+            {statuses.map(k => {
+              const count = rows.filter(r => r.credit_status === k).length;
+              return <a key={k} className="bar" href={url(k)} aria-current={filter === k}>
+                {STATUS_LABEL[k]}<span><i style={{background:colors[k],width:100*count/(rows.length || 1)+'%'}} /></span>
+                <b>{count}</b>
+              </a>;
+            })}
+          </section>
+        </div>
+        {stale > 0 && <div className="warnbox">มี {stale} บริษัทที่ข้อมูลเกิน 30 นาทีหรือยังไม่มีข้อมูล ตรวจสอบก่อนอนุมัติเติมน้ำมัน　<a href="/credit">ซิงก์ Vansale →</a></div>}
+        <div id="credit" className="tools">
+          <h2>เครดิตรายบริษัท · {visible.length} ราย</h2>
+          <form action="/#credit" method="get">
+            <input aria-label="ค้นหาบริษัท" name="q" defaultValue={query} placeholder="ชื่อบริษัท / รหัส Vansale" />
+            <select name="status" aria-label="สถานะเครดิต" defaultValue={filter || ''} key={filter || 'all'}>
+              <option value="">ทุกสถานะ</option>
+              {statuses.map(k => <option key={k} value={k}>{STATUS_LABEL[k]}</option>)}
+            </select>
+            <button>ค้นหา</button><a href="/">ล้าง</a>
+          </form>
+        </div>
         <div className="card" style={{ padding: 0 }}>
           <table>
             <thead>
@@ -75,11 +109,11 @@ export default async function Home() {
               </tr>
             </thead>
             <tbody>
-              {rows.map((r) => {
+              {visible.map((r) => {
                 const f = freshness(r.captured_at);
                 return (
                   <tr key={r.company_id}>
-                    <td>{r.name}</td>
+                    <td><strong>{r.name}</strong></td>
                     <td><span className="tag">{r.vansale_customer_code}</span></td>
                     <td className="num">{money(r.credit_limit)}</td>
                     <td className="num">{money(r.available)}</td>
@@ -91,15 +125,15 @@ export default async function Home() {
                     <td>
                       <span className={'pill ' + r.credit_status}>
                         <i />{STATUS_LABEL[r.credit_status]}
-                      </span>
+                      </span>{f.stale && <div className="stale">ตรวจสอบข้อมูล</div>}
                     </td>
                     <td>{ALLOC_LABEL[r.allocation_mode] ?? r.allocation_mode}</td>
                     <td className={f.stale ? 'stale' : undefined}>{f.text}</td>
                   </tr>
                 );
               })}
-              {rows.length === 0 && (
-                <tr><td colSpan={8} className="empty">ยังไม่มีบริษัทลูกค้า</td></tr>
+              {visible.length === 0 && (
+                <tr><td colSpan={8} className="empty">{rows.length ? 'ไม่พบรายการที่ตรงกัน' : 'ยังไม่มีบริษัทลูกค้า'}</td></tr>
               )}
             </tbody>
           </table>
