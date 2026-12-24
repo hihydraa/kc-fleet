@@ -38,8 +38,8 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ s
   const coverage = vehicles ? (vehicles - missing) * 100 / vehicles : 0;
   const colors = { GREEN: '#217e69', AMBER: '#efa523', RED: '#da485a', UNKNOWN: '#8999af' };
   const statuses = Object.keys(colors) as CreditStatus[];
-  const filter = statuses.find(k => k === params.status);
-  const visible = rows.filter(r => (!filter || filter === r.credit_status) &&
+  const filter = params.status === 'STALE' ? 'STALE' : statuses.find(k => k === params.status);
+  const visible = rows.filter(r => (filter === 'STALE' ? freshness(r.captured_at).stale : !filter || filter === r.credit_status) &&
     (r.name + ' ' + r.vansale_customer_code).toLowerCase().includes(query.toLowerCase()));
   const stale = rows.filter(r => freshness(r.captured_at).stale).length;
   const url = (status?: string) => '/?' + new URLSearchParams({q: query, status: status || ''}) + '#credit';
@@ -53,21 +53,32 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ s
       <Nav active="/" user={me} />
       <main>
         <header className="overview">
-          <div>
-            <p>KC Fleet　 /　 สาขาสีดา</p>
-            <h1>สวัสดี คุณ{me.display_name || me.username}</h1>
-            <div className="actions">
-              <a href="/forecourt">เปิดจอหน้าลาน　↗</a>
-              <a href="/slips">ตรวจสลิป　↗</a>
-            </div>
-          </div>
-          <div className="wallet">
-            <span>วงเงินรวมตามสำเนา</span><strong>Vansale</strong>
-            <b>{known.length ? '฿'+money(total) : '—'}</b>
-            <small>มีข้อมูล {known.length} จาก {rows.length} บริษัท · เก่าหรือขาด {stale}</small>
-          </div>
+          <div><h1>ภาพรวมสาขาสีดา</h1><p>โหลดหน้าเมื่อ {new Date().toLocaleString('th-TH',{timeZone:'Asia/Bangkok',dateStyle:'medium',timeStyle:'short'})} น.</p></div>
+          <div className="actions"><a href="/slips">ตรวจสลิป</a><a href="/forecourt">เปิดจอหน้าลาน　↗</a></div>
         </header>
-        <div className="summary">
+        <div className="board">
+          <section className="card balance">
+            <h2>วงเงินรวมตามสำเนา Vansale</h2>
+            <strong>{known.length ? '฿'+money(total) : '—'}</strong>
+            <p>มีข้อมูล {known.length} จาก {rows.length} บริษัท</p>
+            <a href="/credit">ตรวจสอบการซิงก์　↗</a>
+          </section>
+          <section className="card">
+            <h2>สถานะเครดิต <small>จำนวนบริษัท</small></h2>
+            {statuses.map(k => {
+              const count = rows.filter(r => r.credit_status === k).length;
+              return <a key={k} className="bar" href={url(k)} aria-current={filter === k}>
+                {k === 'GREEN' ? 'ในวงเงิน' : STATUS_LABEL[k]}<span><i style={{background:colors[k],width:100*count/(rows.length || 1)+'%'}} /></span>
+                <b>{count}</b>
+              </a>;
+            })}
+          </section>
+          <section className="card queue">
+            <h2>รายการที่ต้องตรวจสอบ</h2>
+            <a href="/?status=STALE#credit">ข้อมูลเก่าหรือขาด<b>{stale} บริษัท</b></a>
+            <a href="/?status=RED#credit">เกินวงเงิน<b>{rows.filter(r=>r.credit_status==='RED').length} บริษัท</b></a>
+            <a href="/tags">รอผูกแท็ก<b>{missing} คัน</b></a>
+          </section>
           <section className="card limits">
             <h2>วงเงินเครดิตรายบริษัท</h2>
             <p>สูงสุด 12 อันดับ · บาท</p>
@@ -85,16 +96,8 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ s
               </div>
             ) : <div className="empty">ยังไม่มีวงเงินสำหรับแสดงกราฟ　<a href="/credit">ตรวจข้อมูล Vansale →</a></div>}
           </section>
-          <div className="metrics">
-            <a href="/companies"><span>บริษัทที่ใช้งาน</span><b>{rows.length}</b><small>บริษัท</small></a>
-            <a href="/vehicles"><span>รถที่ใช้งาน</span><b>{vehicles}</b><small>คัน</small></a>
-            <a href="/tags"><span>รอผูกแท็ก RFID</span><b className={missing ? 'stale' : ''}>{missing}</b><small>คัน</small></a>
-            <a href="/credit"><span>ข้อมูลเก่าหรือขาด</span><b className={stale ? 'stale' : ''}>{stale}</b><small>บริษัท</small></a>
-          </div>
-        </div>
-        <div className="charts">
           <section className="card">
-            <h2>การผูกแท็ก RFID</h2>
+            <h2>การผูกแท็ก RFID <a href="/vehicles">ทะเบียนรถ ↗</a></h2>
             <div className="coverage">
               <div className="ring" style={{background: 'conic-gradient(#255af5 '+coverage+'%, #e6edf5 0)'}}>
                 <b>{vehicles ? Math.floor(coverage)+'%' : '—'}</b>
@@ -105,16 +108,6 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ s
               </div>
             </div>
           </section>
-          <section className="card">
-            <h2>เครดิตตามข้อมูลล่าสุด <small>เลือกแถบเพื่อดูรายชื่อ</small></h2>
-            {statuses.map(k => {
-              const count = rows.filter(r => r.credit_status === k).length;
-              return <a key={k} className="bar" href={url(k)} aria-current={filter === k}>
-                {STATUS_LABEL[k]}<span><i style={{background:colors[k],width:100*count/(rows.length || 1)+'%'}} /></span>
-                <b>{count}</b>
-              </a>;
-            })}
-          </section>
         </div>
         {stale > 0 && <div className="warnbox">มี {stale} บริษัทที่ข้อมูลเกิน 30 นาทีหรือยังไม่มีข้อมูล ตรวจสอบก่อนอนุมัติเติมน้ำมัน　<a href="/credit">ซิงก์ Vansale →</a></div>}
         <div id="credit" className="tools">
@@ -122,8 +115,8 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ s
           <form action="/#credit" method="get">
             <input aria-label="ค้นหาบริษัท" name="q" key={query} defaultValue={query} placeholder="ชื่อบริษัท / รหัส Vansale" />
             <select name="status" aria-label="สถานะเครดิต" defaultValue={filter || ''} key={filter || 'all'}>
-              <option value="">ทุกสถานะ</option>
-              {statuses.map(k => <option key={k} value={k}>{STATUS_LABEL[k]}</option>)}
+              <option value="">ทุกสถานะ</option><option value="STALE">ข้อมูลเก่าหรือขาด</option>
+              {statuses.map(k => <option key={k} value={k}>{k === 'GREEN' ? 'ในวงเงิน' : STATUS_LABEL[k]}</option>)}
             </select>
             <button>ค้นหา</button><a href="/">ล้าง</a>
           </form>
@@ -157,8 +150,8 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ s
                         : '—'}
                     </td>
                     <td>
-                      <span className={'pill ' + r.credit_status}>
-                        <i />{STATUS_LABEL[r.credit_status]}
+                      <span className={'pill ' + (f.stale && r.credit_status === 'GREEN' ? 'UNKNOWN' : r.credit_status)}>
+                        <i />{f.stale && r.credit_status === 'GREEN' ? 'รอยืนยันวงเงิน' : STATUS_LABEL[r.credit_status]}
                       </span>{f.stale && <div className="stale">ตรวจสอบข้อมูล</div>}
                     </td>
                     <td>{ALLOC_LABEL[r.allocation_mode] ?? r.allocation_mode}</td>
