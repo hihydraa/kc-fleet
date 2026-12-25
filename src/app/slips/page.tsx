@@ -1,3 +1,4 @@
+import Practice from '../practice';
 import Nav from '@/components/Nav';
 import { q } from '@/lib/db';
 import { requireUser, canEdit } from '@/lib/auth';
@@ -15,9 +16,12 @@ type Slip = {
   company_name: string | null; submitted_by: string | null;
 };
 
-export default async function Slips() {
+export default async function Slips({searchParams}: {searchParams: Promise<{practice?: string}>}) {
   const me = await requireUser();
   const editable = canEdit(me);
+  if ((await searchParams).practice === '1') {
+    return <div className="shell"><Nav active="/slips" user={me} /><main><Practice forecourt={false} /></main></div>;
+  }
 
   const [rows, companies, dummy] = await Promise.all([
     q<Slip>(
@@ -39,6 +43,7 @@ export default async function Slips() {
       <Nav active="/slips" user={me} />
       <main>
         <h1>ตรวจสลิป</h1>
+        <p><a href="/slips?practice=1">ทดลองด้วยข้อมูลจำลอง · ไม่บันทึกยอดจริง</a></p>
         <p className="lede">
           อัปโหลดสลิปโอนเงิน ระบบอ่านยอดและบัญชีปลายทางจากตัวสลิปเอง ไม่ใช่จากที่คนพิมพ์
           แล้วผ่านด่านสี่ชั้นก่อนจะนับว่าเป็นการชำระ

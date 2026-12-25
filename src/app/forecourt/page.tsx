@@ -1,3 +1,4 @@
+import Practice from '../practice';
 import Nav from '@/components/Nav';
 import { q } from '@/lib/db';
 import { requireUser, canEdit } from '@/lib/auth';
@@ -17,9 +18,12 @@ export type Session = {
 };
 type Point = { id: string; code: string; label: string; island: string | null };
 
-export default async function Forecourt() {
+export default async function Forecourt({searchParams}: {searchParams: Promise<{practice?: string}>}) {
   const me = await requireUser();
   const editable = canEdit(me);
+  if ((await searchParams).practice === '1') {
+    return <div className="shell"><Nav active="/forecourt" user={me} /><main><Practice forecourt={true} /></main></div>;
+  }
 
   const [points, live, tags, recent] = await Promise.all([
     q<Point>(`select id, code, label, island from pump_points where active order by code`),
@@ -42,6 +46,7 @@ export default async function Forecourt() {
       <Nav active="/forecourt" user={me} />
       <main>
         <h1>จอหน้าลาน</h1>
+        <p><a href="/forecourt?practice=1">ทดลองด้วยข้อมูลจำลอง · ไม่บันทึกยอดจริง</a></p>
         <p className="lede">
           รถแตะแท็ก จอขึ้นทะเบียน บริษัท และสถานะวงเงิน
           <b> ระบบไม่หยุดหัวจ่ายเอง พนักงานเป็นคนตัดสินใจ</b> แต่ถ้าเติมทั้งที่ขึ้นแดง ต้องระบุเหตุผลและชื่อผู้อนุมัติ
