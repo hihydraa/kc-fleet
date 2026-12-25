@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="th"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>KC Fleet • ฝึกใช้งาน สาขาสีดา</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Noto+Sans+Thai:wght@400;500;600;700&display=swap');
+*{box-sizing:border-box}body{margin:0;background:#eff4fb;color:#12294d;font:14px/1.6 "Noto Sans Thai",Prompt,sans-serif;font-variant-numeric:tabular-nums}
+main{max-width:1260px;margin:auto;padding:22px}header,.row,form{display:flex;align-items:center;gap:12px;flex-wrap:wrap}header,.row{justify-content:space-between}header{margin-bottom:20px}header img{width:78px}header div{margin-right:auto}
+h1,h2,p{margin:0}h1{font-size:22px}h2{font-size:17px;margin-bottom:12px}small,p{color:#536885}small{display:block;font-size:12px}
+button,select,input{font:inherit;border-radius:10px;border:1px solid #d3dfee;padding:9px 13px;background:white;color:#17468d;max-width:100%}button{cursor:pointer;font-weight:600}button:hover{border-color:#155cdf;background:#edf4ff}button.primary{background:#174fd0;color:white}button:disabled{opacity:.5;cursor:default}
+.grid,.stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}.stats{grid-template-columns:repeat(4,1fr)}
+section,.stats div{background:white;border:1px solid #e1e9f4;border-radius:18px;padding:19px;margin-bottom:14px;min-width:0}
+.stats div:first-child{background:linear-gradient(120deg,#102f81,#216ce7);color:white}.stats b{display:block;font-size:26px}
+label{display:grid;gap:5px;flex:1 1 110px}form{align-items:end}form label:first-child{flex-basis:100%}
+.notice{padding:10px 14px;border-radius:10px;background:#fff2ce;color:#81500a;margin-bottom:14px}
+#result{margin-top:14px;background:#eff5ff;padding:12px;border-radius:10px}
+.scroll{overflow:auto}table{border-collapse:collapse;width:100%;white-space:nowrap;text-align:left}td,th{padding:11px;border-bottom:1px solid #edf1f7}th{font-size:13px;color:#526483;background:#f7faff}td:nth-child(2),td:nth-child(3),td:nth-child(4){text-align:right}
+td button{padding:5px 9px}.s0{color:#08775e}.s1{color:#956000}.s2{color:#b3213b}.s3{color:#61738d}
+#bars{display:flex;height:12px;border-radius:9px;overflow:hidden;margin:15px 0}#legend{display:flex;flex-wrap:wrap;gap:14px;margin-bottom:12px}
+#history{max-height:224px;overflow:auto}article{padding:10px 0;border-bottom:1px solid #e8edf6}article b{float:right}#message{font-weight:600;color:#124dbb;margin:10px 0}
+@media(max-width:800px){main{padding:12px}.grid{grid-template-columns:1fr;gap:0}.stats{grid-template-columns:1fr 1fr;gap:8px;margin-bottom:12px}.stats div{margin:0;padding:12px}.stats b{font-size:21px}section{padding:14px}h1{font-size:18px}}
+</style>
+<main>
+<header><img src="kc-petrol.svg" alt="KC Petrol"><div><h1>สาขาสีดา · ฝึกใช้งาน</h1><p>KC Fleet　/　จำลองการเติมและรับชำระ</p></div><button id="reset">เริ่มใหม่</button></header>
+<div class="notice">ข้อมูลสมมติเท่านั้น • ไม่ส่งข้อมูลเข้า Vansale หรือหัวจ่ายจริง • รีเฟรชเพื่อคืนค่าเริ่มต้น</div>
+<div class="stats" id="stats"></div>
+<div class="grid">
+<section><h2>จำลองการแตะแท็ก RFID</h2>
+<form id="fuel"><label>รถและบริษัท<select id="truck"></select></label>
+<label>หัวจ่าย<select id="pump"><option>01</option><option>02</option></select></label>
+<label>ดีเซล B7 (ลิตร)<input id="litres" type="number" min="0.01" max="1000" step=".01" required value="100"></label>
+<button class="primary">แตะแท็ก</button></form>
+<div id="result" aria-live="polite"></div>
+</section>
+<section><div class="row"><h2>ความเคลื่อนไหว</h2><small>รายการล่าสุดอยู่บนสุด</small></div>
+<div id="history"></div></section>
+</div>
+<section><div class="row"><h2>เครดิตลูกค้าและการรับชำระ</h2><input id="search" placeholder="ค้นหาบริษัทหรือรหัส" aria-label="ค้นหา"></div>
+<div id="bars"></div><div id="legend"></div>
+<p>กดรับชำระเพื่อจำลองการตัดหนี้ 5,000 บาทต่อครั้ง หรือเท่ายอดหนี้ที่เหลือ โดยตัดยอดเกินกำหนดก่อน</p>
+<div id="message" role="status"></div>
+<div class="scroll"><table><thead><tr><th>บริษัท</th><th>วงเงิน (บาท)</th><th>คงเหลือ</th><th>เกินกำหนด</th><th>สถานะ</th><th>จัดการ</th></tr></thead><tbody id="rows"></tbody></table></div>
+</section>
+<p>สมมติราคาดีเซล 32 บาท/ลิตร • เตือนเมื่อเหลือต่ำกว่า 10% • โหมดฝึกหยุดรายการเมื่อข้อมูลเก่า ไม่มีแท็ก มีหนี้เกินกำหนด หรือยอดเติมเกินวงเงิน</p>
+</main>
+<script>
+const el=id=>document.getElementById(id), baht=n=>(n/100).toLocaleString('th-TH',{minimumFractionDigits:2,maximumFractionDigits:2});
+const names=['ดาวเหนือขนส่ง','สายฟ้าโลจิสติกส์','ทุ่งทองการค้า','ลำน้ำขนส่ง','พูนทรัพย์เกษตร','ภูผาคอนกรีต','ทางไกลทรานสปอร์ต','ฟ้าครามวัสดุ','อีสานพัฒนา','ทางด่วนขนส่ง','สายลมเกษตร','รุ่งอรุณฟาร์ม'];
+const accounts=names.map((name,i)=>({
+ name, code:'D'+(101+i), limit:[150,100,120,80,200,90,140,180,160,70,130,110][i]*100000,
+ left:[60,6,-2,35,130,61,8,122,42,30,80,50][i]*100000,
+ overdue:i===3?500000:0, stale:i===4, unknown:i===5
+}));
+const trucks=accounts.flatMap((a,i)=>[0,1,2].map(j=>({a,plate:'ทด-'+(1001+3*i+j),tag:j===2&&i%3===0?'':'RF'+(101+3*i+j)})));
+const labels=['ในวงเงิน','ใกล้เต็ม','ระงับในโหมดฝึก','รอข้อมูล'], colors=['#2364da','#f4ad39','#e25b6b','#abbace'];
+const status=a=>a.stale||a.unknown?3:a.overdue||a.left<=0?2:a.left*10<a.limit?1:0;
+let total=0,volume=0,pending=null;
+const log=['D104 · หนี้เกินกำหนด 5,000 บาท','D103 · เกินวงเงิน 2,000 บาท','D105 · ข้อมูลเก่ากว่า 30 นาที'];
+function record(msg){
+ log.unshift(msg);
+ el('message').textContent=msg;
+ pending=null;
+ render();
+}
+function render(){
+ el('stats').innerHTML=['ยอดเติมรอบนี้ (บาท)','ปริมาณ (ลิตร)','รถที่ผูกแท็กแล้ว','บริษัทที่ต้องตรวจสอบ'].map((v,i)=>'<div>'+v+'<b>'+[baht(total),baht(volume),trucks.filter(t=>t.tag).length+' / '+trucks.length,accounts.filter(a=>status(a)>=2).length][i]+'</b></div>').join('');
+ el('history').innerHTML=log.map(s=>'<article>'+s+'</article>').join('');
+ const counts=labels.map((_,i)=>accounts.filter(a=>status(a)===i).length);
+ el('bars').innerHTML=counts.map((n,i)=>'<i style="background:'+colors[i]+';flex:'+n+'"></i>').join('');
+ el('legend').innerHTML=labels.map((v,i)=>'<strong class="s'+i+'">'+v+' · '+counts[i]+'</strong>').join('');
+ table(); preview();
+}
+function table(){
+ const q=el('search').value.trim().toLowerCase();
+ el('rows').innerHTML=accounts.map((a,i)=>{
+ if(!(a.code+a.name).toLowerCase().includes(q))return '';
+ const show=n=>a.unknown?'—':baht(n);
+ return '<tr><td>'+a.name+'<small>'+a.code+'</small></td><td>'+show(a.limit)+'</td><td>'+show(a.left)+'</td><td>'+show(a.overdue)+'</td><td class="s'+status(a)+'">'+(a.unknown?'ยังไม่ซิงก์':a.stale?'ข้อมูลเก่า':a.overdue?'เกินกำหนด':a.left<=0?'วงเงินหมด':labels[status(a)])+'</td><td><button data-id="'+i+'" '+(a.left===a.limit?'disabled':'')+'>'+(status(a)===3?'ซิงก์จำลอง':'รับชำระ')+'</button></td></tr>';
+ }).join('')||'<tr><td colspan="6">ไม่พบข้อมูล</td></tr>';
+}
+function preview(){
+ const t=trucks[+el('truck').value],a=t.a;
+ el('result').innerHTML=!t.tag?'รถคันนี้ไม่มีแท็ก <button id="bind">ผูกแท็กจำลอง</button>':pending?pending.text+(pending.ok?' <button id="confirm" class="primary">ยืนยันการเติม</button>':''):'แท็ก '+t.tag+' · '+(status(a)===3?'ต้องซิงก์ข้อมูล':labels[status(a)]+' · เหลือ '+baht(a.left)+' บาท');
+}
+function tap(){
+ const t=trucks[+el('truck').value],a=t.a,qty=Math.round(+el('litres').value*100),cost=qty*32;
+ if(!t.tag){pending=null;return preview()}
+ const reason=!Number.isSafeInteger(qty)||qty<1||qty>100000?'ตรวจสอบจำนวนลิตร':status(a)===3?'กรุณาซิงก์ข้อมูลก่อน':a.overdue?'มีหนี้เกินกำหนด':cost>a.left?'วงเงินไม่พอ':'';
+ pending={t,qty,cost,pump:el('pump').value,ok:!reason,text:reason||'ยอด '+baht(cost)+' บาท · หลังเติมเหลือ '+baht(a.left-cost)+' บาท'};
+ preview();
+}
+function finish(){
+ if(!pending?.ok)return;
+ const {t,qty,cost,pump}=pending;
+ t.a.left-=cost;total+=cost;volume+=qty;
+ record('หัว '+pump+' · '+t.plate+' · '+t.a.code+' · '+baht(qty)+' ลิตร · '+baht(cost)+' บาท');
+}
+function settle(i){
+ const a=accounts[i];
+ if(status(a)===3){a.unknown=a.stale=false;return record(a.code+' · ซิงก์ข้อมูลจำลองแล้ว')}
+ const amount=Math.min(500000,a.limit-a.left);
+ if(amount<=0)return;
+ a.left+=amount;a.overdue=Math.max(0,a.overdue-amount);
+ record(a.code+' · รับชำระ '+baht(amount)+' บาท');
+}
+el('truck').innerHTML=trucks.map((t,i)=>'<option value="'+i+'">'+t.plate+' · '+t.a.code+' '+t.a.name+(t.tag?'':' (ไม่มีแท็ก)')+'</option>').join('');
+el('fuel').oninput=()=>{pending=null;preview()};
+el('fuel').onsubmit=e=>{e.preventDefault();tap()};
+el('result').onclick=e=>{
+ if(e.target.id==='confirm')finish();
+ if(e.target.id==='bind'){
+ const t=trucks[+el('truck').value];t.tag='SIM'+el('truck').value;record(t.plate+' · ผูกแท็กแล้ว');
+ el('truck').selectedOptions[0].textContent=t.plate+' · '+t.a.code+' '+t.a.name;
+ }
+};
+el('rows').onclick=e=>{if(e.target.dataset.id!==undefined)settle(+e.target.dataset.id)};
+el('search').oninput=table;
+el('reset').onclick=()=>location.reload();
+render();
+</script></html>
