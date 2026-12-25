@@ -178,3 +178,66 @@ export function parseInvoiceExport(raw: string): ParseResult {
   }
   return { ok: true, rows, skipped, header };
 }
+
+export type CreditRow = {
+  customer_code: string;
+  credit_limit: number;
+  credit_remaining: number;
+  overdue_amount: number;
+  overdue_days: number;
+};
+
+type CreditField = 'customer_code' | 'credit_limit' | 'credit_remaining' | 'overdue_amount' | 'overdue_days';
+
+/** Same "ส่งออกเครดิตคงเหลือ" export as the /credit paste form, for the worker to post. */
+const CREDIT_HINTS: { field: CreditField; any: string[] }[] = [
+  { field: 'credit_remaining', any: ['คงเหลือ', 'remaining', 'balance'] },
+  { field: 'credit_limit',     any: ['วงเงินเครดิต', 'วงเงิน', 'limit'] },
+  { field: 'overdue_amount',   any: ['เกินกำหนด', 'ค้างชำระ', 'overdue'] },
+  { field: 'overdue_days',     any: ['วัน', 'days'] },
+  { field: 'customer_code',    any: ['รหัส', 'code', 'customer'] },
+];
+
+export type CreditParseResult =
+  | { ok: false; error: string; header: string[] }
+  | { ok: true; rows: CreditRow[]; header: string[] };
+
+export function parseCreditExport(raw: string): CreditParseResult {
+  const lines = raw.split(/\r?\n/).filter((l) => l.trim().length > 0);
+  if (lines.length < 2) {
+    return { ok: false, error: 'ต้องมีอย่างน้อยหัวตารางและข้อมูลหนึ่งแถว', header: [] };
+  }
+  const header = splitRow(lines[0]);
+  const idx: Partial<Record<CreditField, number>> = {};
+  const taken = new Set<number>();
+  for (const hint of CREDIT_HINTS) {
+    for (let i = 0; i < header.length; i++) {
+      if (taken.has(i)) continue;
+      const h = header[i].toLowerCase();
+      if (hint.any.some((a) => h.includes(a.toLowerCase()))) {
+        idx[hint.field] = i;
+        taken.add(i);
+        break;
+      }
+    }
+  }
+  if (idx.customer_code === undefined || idx.credit_remaining === undefined) {
+    return { ok: false, error: 'หาคอลัมน์ไม่เจอ: รหัสลูกค้า, คงเหลือ', header };
+  }
+
+  const at = (c: string[], f: CreditField) => (idx[f] !== undefined ? c[idx[f]!] : undefined);
+  const rows: CreditRow[] = [];
+  for (const line of lines.slice(1)) {
+    const c = splitRow(line);
+    const customer_code = (at(c, 'customer_code') ?? '').trim();
+    if (!customer_code) continue;
+    rows.push({
+      customer_code,
+      credit_limit: toNum(at(c, 'credit_limit')),
+      credit_remaining: toNum(at(c, 'credit_remaining')),
+      overdue_amount: toNum(at(c, 'overdue_amount')),
+      overdue_days: Math.trunc(toNum(at(c, 'overdue_days'))),
+    });
+  }
+  return { ok: true, rows, header };
+}
