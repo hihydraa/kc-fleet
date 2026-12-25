@@ -1,9 +1,45 @@
+import { revalidatePath } from 'next/cache';
+import { isMock } from '@/lib/easyslip';
 import Nav from '@/components/Nav';
-import { requireUser } from '@/lib/auth';
+import { requireUser, requireSuperadmin } from '@/lib/auth';
 import { q } from '@/lib/db';
 import { money, freshness, STATUS_LABEL, ALLOC_LABEL, type CreditStatus } from '@/lib/credit';
 
 export const dynamic = 'force-dynamic';
+
+async function seedSimulation() {
+  'use server';
+  const admin = await requireSuperadmin();
+  await q(`with companies as (
+  insert into fleet_companies (vansale_customer_code,name,credit_limit,credit_term_days,note)
+  select 'SIM-KC-'||n, '[SIM] สีดา '||n, 100000, 30, 'KC Fleet simulation v1'
+  from generate_series(1,3) n
+  on conflict (vansale_customer_code) do nothing
+  returning id,vansale_customer_code as code,name
+), cars as (
+  insert into vehicles (company_id,plate,vehicle_type,note)
+  select id,code,'รถทดสอบ','KC Fleet simulation v1' from companies
+  returning id,plate
+), tags as (
+  insert into vehicle_tags(vehicle_id,tid,epc,created_by)
+  select id,'T-'||plate,'E-'||plate,$1 from cars
+), snapshots as (
+  insert into vansale_credit_snapshots(company_id,credit_limit,credit_remaining,overdue_amount,overdue_days,source)
+  select id,100000,case code when 'SIM-KC-1' then 73400 when 'SIM-KC-2' then 8900 else -3250 end,
+    case when code='SIM-KC-3' then 18600 else 0 end,case when code='SIM-KC-3' then 21 else 0 end,'simulation'
+  from companies
+), bills as (
+  insert into vansale_invoices(document_no,doc_date,customer_code,customer_name,amount,outstanding,status_as_of,doc_note)
+  select code||'-INV-'||seq,current_date-(3-seq),code,name,total,total,now(),'KC Fleet simulation v1'
+  from companies cross join (values(1,900),(2,12000)) b(seq,total)
+)
+insert into audit_log(actor,action,entity,entity_id)
+select $1,'simulation_seed','fleet_company',id::text from companies`, [admin.username]);
+  revalidatePath('/');
+  revalidatePath('/forecourt');
+  revalidatePath('/slips');
+  revalidatePath('/invoices');
+}
 
 type Row = {
   company_id: string;
@@ -56,6 +92,19 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ s
           <div><h1>ภาพรวมสาขาสีดา</h1><p>โหลดหน้าเมื่อ {new Date().toLocaleString('th-TH',{timeZone:'Asia/Bangkok',dateStyle:'medium',timeStyle:'short'})} น.</p></div>
           <div className="actions"><a href="/slips">ตรวจสลิป</a><a href="/forecourt">เปิดจอหน้าลาน　↗</a></div>
         </header>
+        {me.role === 'SUPERADMIN' && (
+          <details className="card" style={{marginBottom:16}}>
+            <summary style={{cursor:'pointer',fontWeight:700}}>Simulation · ทดสอบในระบบจริง</summary>
+            <p>สร้างบริษัท รถ และแท็ก 3 ชุด พร้อมบิลค้าง 6 ใบในฐานข้อมูลจริง ข้อมูลจะรวมในยอดสรุปและยังอยู่หลังออกจากระบบ</p>
+            <p>SIM-KC-1 วงเงินปกติ · SIM-KC-2 ใกล้เต็ม · SIM-KC-3 เกินวงเงิน</p>
+            {['SIM-KC-1','SIM-KC-2','SIM-KC-3'].every(code=>rows.some(r=>r.vansale_customer_code===code)) ?
+              <p>พบรหัสทดสอบครบ 3 บริษัทแล้ว เลือกรถและบริษัทที่มีรหัส SIM เท่านั้น</p> :
+              <form action={seedSimulation}><button type="submit">เพิ่มข้อมูล SIM ลงฐานข้อมูลจริง</button></form>}
+            <p>{isMock() ? 'โหมดตรวจสลิปจำลอง ใช้ไฟล์ตัวอย่างกับบริษัท [SIM] เท่านั้น' : 'เปิดใช้งาน EasySlip จริงอยู่ หากฝึกรับชำระให้เลือกโหมดฝึกด้านล่าง'}</p>
+            <p><a href="/forecourt">1. จอหน้าลาน</a>　<a href={isMock()?'/slips':'/slips?practice=1'}>2. ตรวจสลิป{!isMock() && ' (โหมดฝึก)'}</a>　<a href="/allocations">3. ตัดรับชำระ</a></p>
+            <a href="/forecourt?practice=1">ฝึกโดยไม่บันทึกยอด</a>　<a href="/slips?practice=1">ฝึกรับชำระ</a>
+          </details>
+        )}
         <div className="board">
           <section className="card balance">
             <h2>วงเงินรวมตามสำเนา Vansale</h2>
