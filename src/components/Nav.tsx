@@ -56,6 +56,7 @@ export default function Nav({
           </section>
         ))}
         {user.role === 'SUPERADMIN' && <Link href="/users" aria-current={active === '/users' ? 'page' : undefined}>จัดการผู้ใช้งาน</Link>}
+        <a href="/simulation.html" target="_blank" rel="noopener noreferrer">ฝึกใช้งาน (ข้อมูลจำลอง) ↗</a>
         <div className="who">
           <b>{user.display_name || user.username}</b>
           <small>{ROLE_LABEL[user.role]}</small>
