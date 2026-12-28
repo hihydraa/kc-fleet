@@ -307,3 +307,40 @@ input[type=file]::file-selector-button{font-family:var(--f);font-size:13px;font-
   margin-right:11px;cursor:pointer}
 input[type=file]::file-selector-button:hover{background:#f2f6ff}
 .filebox input[type=file]{width:100%}
+
+/* ---- the QR payment step ----
+   The amount and the code sit together: a customer checking "is this the
+   right number" should not have to scroll between the two. */
+.qrcard{display:flex;gap:20px;align-items:center;flex-wrap:wrap;
+  background:#fff;border:1px solid #e3e9f4;border-radius:17px;padding:18px;
+  box-shadow:0 3px 10px #17386e04}
+.qrbox{background:#fff;border:1px solid #e8edf6;border-radius:13px;padding:10px;line-height:0;flex:0 0 auto}
+.qrbox svg{display:block;width:230px;height:230px}
+.qrside{flex:1 1 220px;min-width:210px}
+.qrside>span{display:block;font-size:12.5px;color:#5b6b85}
+.qrside>b{display:block;font-size:32px;font-weight:700;color:#123fae;letter-spacing:-0.5px;line-height:1.15}
+.qrside>b small{font-size:15px;font-weight:600;margin-left:5px;color:#5b6b85}
+.qrside dl{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;margin:13px 0 0;font-size:13px}
+.qrside dt{color:#5b6b85}
+.qrside dd{margin:0;text-align:right;font-weight:600}
+.mono{font-family:ui-monospace,"SF Mono",Menlo,monospace;letter-spacing:0.3px}
+.qrtime{margin-top:13px;font-size:12.5px;font-weight:600;color:#1f8a53;
+  background:#eaf7f0;border-radius:9px;padding:7px 11px;display:inline-block}
+.qrtime.soon{color:#8a6100;background:#fdf4e0}
+.qrtime.out{color:#a0291f;background:#fdeceb}
+.linkbtn{background:none;border:none;color:#5b6b85;font-family:var(--f);font-size:13px;
+  text-decoration:underline;cursor:pointer;padding:6px}
+.linkbtn:hover{color:var(--bad)}
+@media (max-width:620px){
+  .qrcard{flex-direction:column;align-items:stretch;gap:14px}
+  .qrbox{align-self:center}
+  .qrside>b{font-size:29px}
+}
+
+/* The receipt the customer lands on after a slip is accepted. */
+.paidcard{display:flex;align-items:center;gap:14px;background:#eaf7f0;
+  border:1px solid #bfe3cf;border-radius:17px;padding:16px 18px}
+.paidcard .tick{flex:0 0 auto;width:42px;height:42px;border-radius:50%;
+  background:#1f8a53;color:#fff;font-size:22px;display:grid;place-items:center}
+.paidcard b{display:block;font-size:26px;font-weight:700;color:#146b3f;line-height:1.2}
+.paidcard span{display:block;font-size:12.5px;color:#43705a;margin-top:2px}

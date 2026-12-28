@@ -1,7 +1,7 @@
 'use client';
 
 import { useActionState, useState } from 'react';
-import { submitPayment, type PayState } from '../actions';
+import { startPayment, type StartState } from '../actions';
 
 type Inv = {
   document_no: string; outstanding: number; doc_date: string | null;
@@ -16,7 +16,7 @@ export default function PayForm({ invoices, available }: { invoices: Inv[]; avai
   const [picked, setPicked] = useState<Set<string>>(
     () => new Set(invoices.filter((i) => !i.pending).map((i) => i.document_no))
   );
-  const [state, action, pending] = useActionState<PayState, FormData>(submitPayment, null);
+  const [state, action, pending] = useActionState<StartState, FormData>(startPayment, null);
 
   const toggle = (doc: string) =>
     setPicked((prev) => {
@@ -73,7 +73,7 @@ export default function PayForm({ invoices, available }: { invoices: Inv[]; avai
           </table></div>
 
           <div className="paymark">
-            <span>ยอดที่ต้องโอน</span>
+            <span>ยอดที่จะชำระ</span>
             <b>{baht(total)} บาท</b>
             <em>{chosen.length} บิล</em>
           </div>
@@ -93,25 +93,20 @@ export default function PayForm({ invoices, available }: { invoices: Inv[]; avai
             </div>
           )}
 
-          <div className="filebox" style={{ marginTop: 14 }}>
-            <label>แนบสลิปโอนเงิน</label>
-            <input type="file" name="slip" accept="image/*,.pdf" required />
-          </div>
           <button type="submit" className="bigbtn" disabled={pending || chosen.length === 0}>
-            {pending ? 'กำลังตรวจสลิป…' : 'แจ้งชำระ ' + baht(total) + ' บาท'}
+            {pending ? 'กำลังสร้าง QR…' : 'ยืนยันยอด ' + baht(total) + ' บาท · สร้าง QR'}
           </button>
 
           <p className="note">
-            วงเงินที่ใช้ได้ตอนนี้ {baht(available)} บาท · ระบบอ่านยอดเงินจากสลิปเอง
-            ถ้ายอดในสลิปไม่ตรงกับบิลที่เลือก ฝ่ายบัญชีจะเป็นผู้ปรับให้
+            ขั้นต่อไปจะได้ QR พร้อมเพย์ที่ตรึงยอดนี้ไว้แล้ว โอนตามยอด แล้วแนบสลิปในหน้าเดียวกัน
+            · วงเงินที่ใช้ได้ตอนนี้ {baht(available)} บาท
           </p>
         </>
       )}
 
       {state && (
-        <div className={'payresult ' + (state.ok ? 'ok' : 'bad')}>
+        <div className="payresult bad">
           <b>{state.message}</b>
-          {state.amount !== undefined && <> · {baht(state.amount)} บาท</>}
           {state.detail && <div style={{ marginTop: 4, opacity: 0.85 }}>{state.detail}</div>}
         </div>
       )}

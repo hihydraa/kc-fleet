@@ -11,8 +11,10 @@
     "db:seed": "psql \"$POSTGRES_URL\" -f db/002_seed.sql"
   },
   "dependencies": {
+    "@types/qrcode": "^1.5.6",
     "next": "^15.5.31",
     "pg": "8.13.1",
+    "qrcode": "^1.5.4",
     "react": "19.0.0",
     "react-dom": "19.0.0",
     "server-only": "^0.0.1"

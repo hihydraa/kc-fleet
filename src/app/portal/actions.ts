@@ -8,7 +8,7 @@ import { audit } from '@/lib/audit';
 import { portalLogin, portalLogout, requirePortalUser, canPay } from '@/lib/portal-auth';
 import { verifySlip, sha256, isMock } from '@/lib/easyslip';
 import { runGuards } from '@/lib/slip-guards';
-import { invoicesByDocs, openInvoices } from '@/lib/portal-data';
+import { liveIntent, createIntent, cancelIntent, settleIntent } from '@/lib/intents';
 import { draftForSlip } from '@/lib/allocation-db';
 
 export async function login(_prev: string | null, fd: FormData): Promise<string | null> {
@@ -26,37 +26,63 @@ export async function logout() {
   redirect('/portal/login');
 }
 
+export type StartState = { message: string; detail?: string } | null;
+
+/**
+ * Step 1 of 2. The customer names the bills; the server fixes the amount and
+ * mints the QR. Nothing has moved yet.
+ */
+export async function startPayment(_prev: StartState, fd: FormData): Promise<StartState> {
+  const me = await requirePortalUser();
+  if (!canPay(me)) return { message: 'บัญชีนี้ดูได้อย่างเดียว ไม่สามารถแจ้งชำระได้' };
+
+  const docs = fd.getAll('doc').map(String).filter(Boolean);
+  const res = await createIntent(me.company_id, docs, String(fd.get('skip_reason') ?? ''),
+                                 'portal:' + me.username);
+  if (!res.ok) return { message: res.message, detail: res.detail };
+
+  await audit({
+    actor: 'portal:' + me.username, action: 'intent_created', entity: 'payment_intent',
+    entityId: res.intent.reference,
+    after: { amount: res.intent.amount, docs, companyId: me.company_id },
+  });
+  revalidatePath('/portal/pay');
+  redirect('/portal/pay');
+}
+
+export async function abandonPayment() {
+  const me = await requirePortalUser();
+  const live = await liveIntent(me.company_id);
+  if (live) {
+    await cancelIntent(me.company_id, live.reference);
+    await audit({
+      actor: 'portal:' + me.username, action: 'intent_cancelled', entity: 'payment_intent',
+      entityId: live.reference, after: { companyId: me.company_id },
+    });
+  }
+  revalidatePath('/portal/invoices');
+  redirect('/portal/invoices');
+}
+
 export type PayState = {
   ok: boolean; message: string; detail?: string; amount?: number;
 } | null;
 
+/**
+ * Step 2 of 2. The slip is checked against the amount the customer already
+ * committed to, so a mismatch is caught here rather than by accounting a week
+ * later. Over is accepted and carried; short is refused.
+ */
 export async function submitPayment(_prev: PayState, fd: FormData): Promise<PayState> {
   const me = await requirePortalUser();
   if (!canPay(me)) return { ok: false, message: 'บัญชีนี้ดูได้อย่างเดียว ไม่สามารถแจ้งชำระได้' };
 
-  const docs = fd.getAll('doc').map(String).filter(Boolean);
-  if (docs.length === 0) return { ok: false, message: 'ยังไม่ได้เลือกบิลที่จะชำระ' };
-
-  // Re-read the invoices server-side. The amount comes from the database, not
-  // from anything the page posted, and only invoices of THIS company resolve.
-  const chosen = await invoicesByDocs(me.company_id, docs);
-  if (chosen.length !== docs.length) {
-    return { ok: false, message: 'บางบิลที่เลือกไม่ถูกต้องหรือชำระไปแล้ว กรุณาโหลดหน้าใหม่' };
-  }
-
-  // An overdue invoice left unticked needs a reason. Letting a customer quietly
-  // pay newer bills while an older one ages is how a debt becomes a dispute,
-  // and the reason is what accounting reads when deciding whether to accept it.
-  const skipReason = String(fd.get('skip_reason') ?? '').trim();
-  const picked = new Set(docs);
-  const skippedOverdue = (await openInvoices(me.company_id))
-    .filter((i) => i.overdue_days > 0 && !picked.has(i.document_no))
-    .map((i) => i.document_no);
-  if (skippedOverdue.length > 0 && skipReason.length < 3) {
+  const intent = await liveIntent(me.company_id);
+  if (!intent) {
     return {
       ok: false,
-      message: 'มีบิลที่เกินกำหนดแล้วยังไม่ได้เลือก',
-      detail: 'กรุณาระบุเหตุผล หรือเลือกบิล ' + skippedOverdue.join(', ') + ' ด้วย',
+      message: 'ใบแจ้งชำระหมดอายุหรือถูกยกเลิกแล้ว',
+      detail: 'กรุณากลับไปเลือกบิลและสร้าง QR ใหม่ ยอดอาจเปลี่ยนไปถ้ามีบิลใหม่เข้ามา',
     };
   }
 
@@ -69,9 +95,21 @@ export async function submitPayment(_prev: PayState, fd: FormData): Promise<PayS
   if (!verified.ok) return { ok: false, message: 'ตรวจสลิปไม่สำเร็จ', detail: verified.error };
 
   const data = verified.data;
+  const want = Number(intent.amount);
+  const got = Number(data.amount);
+
+  // Compared in satang. Float baht would let 103249.995 read as a full payment.
+  const shortfall = Math.round(want * 100) - Math.round(got * 100);
+  const baht = (n: number) => (n / 100).toLocaleString('th-TH', { minimumFractionDigits: 2 });
+
   const guard = await runGuards(data);
-  const status = guard.ok ? 'ACCEPTED' : 'REJECTED';
-  const reason = guard.ok ? null : guard.reason + (guard.detail ? ' — ' + guard.detail : '');
+  const underpaid = shortfall > 0;
+  const ok = guard.ok && !underpaid;
+  const reason = !guard.ok
+    ? guard.reason + (guard.detail ? ' — ' + guard.detail : '')
+    : underpaid
+      ? 'ยอดโอนน้อยกว่ายอดในใบแจ้งชำระ ' + baht(shortfall) + ' บาท'
+      : null;
 
   let slipId: string | null = null;
   try {
@@ -88,7 +126,8 @@ export async function submitPayment(_prev: PayState, fd: FormData): Promise<PayS
         data.senderName, data.senderBank, data.receiverName, data.receiverBank, data.receiverMasked,
         guard.ok ? guard.bankAccountId : null,
         sha256(bytes), file.name.slice(0, 200), verified.verifier,
-        JSON.stringify(data.raw), status, reason, 'portal:' + me.username,
+        JSON.stringify(data.raw), ok ? 'ACCEPTED' : 'REJECTED', reason,
+        'portal:' + me.username,
       ]
     );
     slipId = ins?.id ?? null;
@@ -101,31 +140,45 @@ export async function submitPayment(_prev: PayState, fd: FormData): Promise<PayS
   }
 
   await audit({
-    actor: 'portal:' + me.username, action: status.toLowerCase(), entity: 'payment_slip',
+    actor: 'portal:' + me.username, action: ok ? 'accepted' : 'rejected', entity: 'payment_slip',
     entityId: data.transRef,
-    after: { amount: data.amount, docs, skippedOverdue, skipReason: skipReason || null,
-             companyId: me.company_id },
+    after: { expected: want, paid: got, reference: intent.reference,
+             docs: intent.doc_numbers, companyId: me.company_id },
   });
 
+  if (underpaid) {
+    revalidatePath('/portal/pay');
+    return {
+      ok: false,
+      message: 'ยอดโอนไม่ครบ ขาดอีก ' + baht(shortfall) + ' บาท',
+      detail:
+        'ใบแจ้งชำระนี้เป็นยอด ' + Number(want).toLocaleString('th-TH', { minimumFractionDigits: 2 }) +
+        ' บาท แต่สลิปที่แนบมาเป็นยอด ' + got.toLocaleString('th-TH', { minimumFractionDigits: 2 }) +
+        ' บาท ระบบตัดบิลเต็มใบเท่านั้น จึงยังไม่คืนวงเงินให้ ' +
+        'ถ้าโอนเพิ่มแล้วกรุณาแนบสลิปใบใหม่ หรือติดต่อฝ่ายบัญชีถ้าต้องการชำระบางส่วน',
+    };
+  }
   if (!guard.ok) {
-    revalidatePath('/portal/payments');
+    revalidatePath('/portal/pay');
     return { ok: false, message: guard.reason, detail: guard.detail };
   }
 
-  const out = await draftForSlip(slipId!, me.company_id, data.amount, 'portal:' + me.username, docs);
+  await settleIntent(intent.reference, slipId!, got);
+  const out = await draftForSlip(slipId!, me.company_id, got, 'portal:' + me.username,
+                                 intent.doc_numbers);
   revalidatePath('/portal');
   revalidatePath('/portal/invoices');
+  revalidatePath('/portal/pay');
   revalidatePath('/portal/payments');
 
+  const over = Math.round(got * 100) - Math.round(want * 100);
   return {
     ok: true,
     message: 'รับสลิปแล้ว' + (isMock() ? ' (โหมดจำลอง)' : ''),
-    amount: data.amount,
+    amount: got,
     detail:
       'วงเงินของบริษัทถูกปรับให้ทันที · ' +
-      (out.lines > 0
-        ? `ส่งให้บัญชีตรวจการตัด ${out.lines} บิล`
-        : 'ส่งให้บัญชีตรวจสอบ') +
-      (out.remainder > 0 ? ` · เหลือ ${out.remainder.toLocaleString('th-TH')} บาท` : ''),
+      (out.lines > 0 ? `ส่งให้บัญชีตรวจการตัด ${out.lines} บิล` : 'ส่งให้บัญชีตรวจสอบ') +
+      (over > 0 ? ` · โอนเกินมา ${baht(over)} บาท เก็บเป็นเครดิตไว้ตัดบิลถัดไป` : ''),
   };
 }
