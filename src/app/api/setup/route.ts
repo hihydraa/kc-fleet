@@ -46,7 +46,7 @@ export async function POST(req: Request) {
   const steps: { file: string; ok: boolean; error?: string }[] = [];
   const files = ['001_schema.sql', '003_auth.sql', '004_invoices.sql', '005_payments.sql', '007_allocations.sql', '008_fix_available.sql', '009_forecourt.sql', '011_portal.sql',
                  '010_seed_pumps.sql',
-                 ...(seed ? ['002_seed.sql', '006_seed_banks.sql'] : [])];
+                 ...(seed ? ['002_seed.sql', '006_seed_banks.sql', '012_seed_esan.sql'] : [])];
 
   for (const file of files) {
     try {
