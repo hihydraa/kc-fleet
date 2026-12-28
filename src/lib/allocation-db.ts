@@ -28,7 +28,9 @@ export async function draftForSlip(
   slipId: string,
   companyId: string,
   amount: number,
-  actor: string
+  actor: string,
+  /** Invoices the customer named. Their choice overrides oldest-first. */
+  only?: string[]
 ): Promise<DraftOutcome> {
   const company = await q1<{ allocation_mode: string; vansale_customer_code: string }>(
     `select allocation_mode, vansale_customer_code from fleet_companies where id = $1`,
@@ -57,7 +59,7 @@ export async function draftForSlip(
      where customer_code = $1 and outstanding > 0`,
     [company!.vansale_customer_code]
   );
-  const plan = allocateFifo(amount, open);
+  const plan = allocateFifo(amount, open, only && only.length > 0 ? { only } : {});
 
   const autoConfirmed = mode === 'AUTO';
   const draft = await q1<{ id: string }>(

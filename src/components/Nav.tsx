@@ -13,6 +13,7 @@ const ITEMS = [
   { href: '/slips', label: 'ตรวจสลิป' },
   { href: '/allocations', label: 'ตัดรับชำระ' },
   { href: '/banks', label: 'บัญชีรับเงิน' },
+  { href: '/portal-users', label: 'บัญชีลูกค้า' },
 ];
 
 export default function Nav({
@@ -33,6 +34,7 @@ export default function Nav({
     'M5 3h14v18H5zM8 12l3 3 5-6',
     'M2 5h20v14H2zM2 10h20M6 15h4',
     'M2 9l10-6 10 6zM5 12v6M12 12v6M19 12v6M2 21h20',
+    'M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8M22 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8',
   ];
   return (
     <nav className="side" aria-label="เมนูหลัก">

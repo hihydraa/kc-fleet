@@ -1,0 +1,137 @@
+import PortalNav from './nav';
+import { requirePortalUser } from '@/lib/portal-auth';
+import { overview, openInvoices, recentFills, vehicles } from '@/lib/portal-data';
+import { money, freshness, STATUS_LABEL, type CreditStatus } from '@/lib/credit';
+
+export const dynamic = 'force-dynamic';
+
+export default async function PortalHome() {
+  const me = await requirePortalUser();
+  const [ov, open, fills, cars] = await Promise.all([
+    overview(me.company_id),
+    openInvoices(me.company_id),
+    recentFills(me.company_id, 8),
+    vehicles(me.company_id),
+  ]);
+
+  const st = (ov?.credit_status ?? 'UNKNOWN') as CreditStatus;
+  const f = freshness(ov?.captured_at ?? null);
+  const outstanding = open.reduce((s, i) => s + Number(i.outstanding), 0);
+  const overdue = open.filter((i) => i.overdue_days > 0);
+  const overdueSum = overdue.reduce((s, i) => s + Number(i.outstanding), 0);
+  const pending = open.filter((i) => i.pending_status).length;
+  const activeCars = cars.filter((c) => c.status === 'ACTIVE').length;
+
+  return (
+    <div className="pwrap">
+      <PortalNav active="/portal" user={me} />
+      <main className="pmain">
+        <h1>ภาพรวมของ {me.company_name}</h1>
+        <p className="lede">
+          รหัสลูกค้า {me.vansale_customer_code} · ข้อมูลวงเงินอัปเดต
+          <b className={f.stale ? ' stale' : undefined}> {f.text}</b>
+        </p>
+
+        <div className="pcards">
+          <div className={'pcard big ' + st}>
+            <span>วงเงินที่ใช้ได้ตอนนี้</span>
+            <b>{money(ov?.available)}</b>
+            <em>{STATUS_LABEL[st]}</em>
+          </div>
+          <div className="pcard">
+            <span>ยอดค้างชำระทั้งหมด</span>
+            <b>{money(outstanding)}</b>
+            <em>{open.length} บิล</em>
+          </div>
+          <div className={'pcard' + (overdue.length ? ' RED' : '')}>
+            <span>เกินกำหนดชำระ</span>
+            <b>{overdue.length ? money(overdueSum) : '—'}</b>
+            <em>{overdue.length ? overdue.length + ' บิล' : 'ไม่มี'}</em>
+          </div>
+          <div className="pcard">
+            <span>วงเงินเต็ม</span>
+            <b>{money(ov?.credit_limit)}</b>
+            <em>รถที่ใช้งาน {activeCars} คัน</em>
+          </div>
+        </div>
+
+        {Number(ov?.provisional_outstanding ?? 0) > 0 && (
+          <div className="okbox">
+            รวมยอดชำระที่เพิ่งแจ้งเข้ามา <b>{money(ov?.provisional_outstanding)} บาท</b> ไว้ในวงเงินแล้ว
+            ใช้ได้ทันทีระหว่างรอฝ่ายบัญชีบันทึกใบรับชำระ
+          </div>
+        )}
+
+        {overdue.length > 0 && (
+          <div className="warnbox">
+            มีบิลเกินกำหนดชำระ {overdue.length} ใบ รวม {money(overdueSum)} บาท —
+            <a href="/portal/invoices"> ดูและชำระ</a>
+          </div>
+        )}
+        {pending > 0 && (
+          <div className="card" style={{ fontSize: 13 }}>
+            มี {pending} บิลที่แจ้งชำระแล้วและกำลังรอฝ่ายบัญชีตรวจสอบ
+            ยอดใน Vansale จะอัปเดตหลังบัญชีบันทึกใบรับชำระ
+          </div>
+        )}
+
+        <h2>บิลที่ค้างอยู่</h2>
+        <div className="card" style={{ padding: 0 }}>
+          <table>
+            <thead>
+              <tr>
+                <th>เลขที่บิล</th><th>วันที่</th><th>ครบกำหนด</th>
+                <th className="num">ยอดค้าง</th><th>สถานะ</th>
+              </tr>
+            </thead>
+            <tbody>
+              {open.slice(0, 10).map((i) => (
+                <tr key={i.id}>
+                  <td><b>{i.document_no}</b></td>
+                  <td>{i.doc_date ? new Date(i.doc_date).toLocaleDateString('th-TH') : '—'}</td>
+                  <td>
+                    {i.due_date ? new Date(i.due_date).toLocaleDateString('th-TH') : '—'}
+                    {i.overdue_days > 0 && (
+                      <span style={{ color: 'var(--bad)', fontSize: 11.5 }}> (+{i.overdue_days} วัน)</span>
+                    )}
+                  </td>
+                  <td className="num"><b>{money(i.outstanding)}</b></td>
+                  <td>
+                    {i.pending_status
+                      ? <span className="pill AMBER"><i />แจ้งชำระแล้ว รอบัญชี</span>
+                      : i.overdue_days > 0
+                        ? <span className="pill RED"><i />เกินกำหนด</span>
+                        : <span className="pill GREEN"><i />ยังไม่ถึงกำหนด</span>}
+                  </td>
+                </tr>
+              ))}
+              {open.length === 0 && <tr><td colSpan={5} className="empty">ไม่มีบิลค้างชำระ</td></tr>}
+            </tbody>
+          </table>
+        </div>
+        {open.length > 10 && <p className="note"><a href="/portal/invoices">ดูทั้งหมด {open.length} บิล →</a></p>}
+
+        <h2>การเติมล่าสุด</h2>
+        <div className="card" style={{ padding: 0 }}>
+          <table>
+            <thead>
+              <tr><th>เวลา</th><th>ทะเบียน</th><th>หัวจ่าย</th><th className="num">ลิตร</th><th className="num">ยอด</th></tr>
+            </thead>
+            <tbody>
+              {fills.map((s) => (
+                <tr key={s.id}>
+                  <td>{new Date(s.started_at).toLocaleString('th-TH')}</td>
+                  <td><b>{s.plate ?? '—'}</b></td>
+                  <td>{s.pump_code}</td>
+                  <td className="num">{s.litres ? Number(s.litres).toLocaleString('th-TH') : '—'}</td>
+                  <td className="num">{s.amount ? money(s.amount) : '—'}</td>
+                </tr>
+              ))}
+              {fills.length === 0 && <tr><td colSpan={5} className="empty">ยังไม่มีรายการเติม</td></tr>}
+            </tbody>
+          </table>
+        </div>
+      </main>
+    </div>
+  );
+}

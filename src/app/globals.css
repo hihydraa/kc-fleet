@@ -186,3 +186,50 @@ td.num{white-space:nowrap}
  .coverage{min-height:145px}
  input,select,textarea{font-size:16px;max-width:100%}
 }
+
+/* ---- customer portal ---- */
+.pwrap{min-height:100vh;background:var(--bg)}
+.pbar{background:#fff;border-bottom:1px solid var(--line);position:sticky;top:0;z-index:5}
+.pbar-in{max-width:1100px;margin:0 auto;padding:11px 24px;display:flex;align-items:center;
+  gap:22px;flex-wrap:wrap}
+.pbrand{font-weight:700;font-size:15px;line-height:1.2}
+.pbrand small{display:block;font-weight:400;font-size:11px;color:var(--dim)}
+.pbar nav{display:flex;gap:4px;flex-wrap:wrap}
+.pbar nav a{padding:7px 12px;border-radius:7px;color:var(--tx);font-size:13.5px}
+.pbar nav a:hover{background:#f0f3f7;text-decoration:none}
+.pbar nav a.on{background:#eaf1fb;color:var(--acc);font-weight:600}
+.pwho{margin-left:auto;text-align:right;line-height:1.35}
+.pwho b{display:block;font-size:13px}
+.pwho span{display:block;font-size:11px;color:var(--dim)}
+.pwho button{font-size:11.5px}
+.pmain{max-width:1100px;margin:0 auto;padding:24px 24px 70px}
+.pcards{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));margin:16px 0 18px}
+.pcard{background:#fff;border:1px solid var(--line);border-radius:11px;padding:14px 16px;
+  border-left:4px solid var(--line)}
+.pcard span{font-size:11.5px;color:var(--dim);display:block}
+.pcard b{display:block;font-size:25px;font-weight:700;line-height:1.3;font-variant-numeric:tabular-nums}
+.pcard em{font-style:normal;font-size:11.5px;color:var(--dim)}
+.pcard.big b{font-size:30px}
+.pcard.GREEN{border-left-color:var(--ok)}
+.pcard.GREEN b{color:var(--ok)}
+.pcard.AMBER{border-left-color:var(--warn)}
+.pcard.AMBER b{color:var(--warn)}
+.pcard.RED{border-left-color:var(--bad)}
+.pcard.RED b{color:var(--bad)}
+.okbox{background:#e6f4ec;border:1px solid #bfe3ce;color:#14633c;border-radius:8px;
+  padding:10px 13px;font-size:12.5px;margin-bottom:14px}
+table.picks tr.dim{opacity:.55}
+table.picks td,table.picks th{padding:7px 9px}
+.paytotal{display:flex;align-items:baseline;gap:10px;margin-top:14px;padding-top:12px;
+  border-top:1px solid var(--line)}
+.paytotal span{font-size:12.5px;color:var(--dim)}
+.paytotal b{font-size:23px;font-weight:700;font-variant-numeric:tabular-nums}
+.paytotal em{font-style:normal;font-size:12px;color:var(--dim);margin-left:auto}
+.payresult{margin-top:14px;padding:11px 14px;border-radius:8px;font-size:13px}
+.payresult.ok{background:#e6f4ec;color:#14633c}
+.payresult.bad{background:#fbeae8;color:var(--bad)}
+@media (max-width:640px){
+  .pbar-in{padding:10px 14px;gap:12px}
+  .pwho{margin-left:0;text-align:left;width:100%}
+  .pmain{padding:18px 14px 60px}
+}
