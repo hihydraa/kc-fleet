@@ -5,6 +5,29 @@ import { invoicesByDocs, openInvoices } from './portal-data';
 
 export const INTENT_MINUTES = 60;
 
+/**
+ * Thrown when db/013 has not been run yet.
+ *
+ * Postgres raises 42P01 for a missing relation. Left alone it surfaces to the
+ * customer as "Application error: a server-side exception has occurred", which
+ * tells them nothing and tells the admin nothing either. The one person who
+ * can fix it needs to be told the one thing to do, so this is caught and
+ * turned into that sentence wherever it can reach a screen.
+ */
+export class IntentsNotInstalled extends Error {
+  constructor() { super('payment_intents table is missing: run /setup'); }
+}
+
+const isMissingTable = (e: unknown) =>
+  typeof e === 'object' && e !== null && (e as { code?: string }).code === '42P01';
+
+async function guarded<T>(fn: () => Promise<T>): Promise<T> {
+  try { return await fn(); } catch (e) {
+    if (isMissingTable(e)) throw new IntentsNotInstalled();
+    throw e;
+  }
+}
+
 export type Intent = {
   id: string; reference: string; company_id: string; amount: string;
   doc_numbers: string[]; skip_reason: string | null; status: string;
@@ -23,13 +46,15 @@ async function sweep(companyId: string) {
 }
 
 export async function liveIntent(companyId: string): Promise<Intent | null> {
-  await sweep(companyId);
-  return (
-    (await q1<Intent>(
-      `select * from payment_intent_view where company_id = $1 and is_live limit 1`,
-      [companyId]
-    )) ?? null
-  );
+  return guarded(async () => {
+    await sweep(companyId);
+    return (
+      (await q1<Intent>(
+        `select * from payment_intent_view where company_id = $1 and is_live limit 1`,
+        [companyId]
+      )) ?? null
+    );
+  });
 }
 
 export async function intentHistory(companyId: string, limit = 20) {
@@ -80,6 +105,21 @@ export async function createIntent(
 
   const amount = Math.round(chosen.reduce((s, i) => s + Number(i.outstanding), 0) * 100) / 100;
   if (!(amount > 0)) return { ok: false, message: 'ยอดรวมเป็นศูนย์ ไม่มีอะไรต้องชำระ' };
+
+  // Checked before the QR is built, so a missing table is reported as a setup
+  // problem rather than after the customer has committed to an amount.
+  try {
+    await q(`select 1 from payment_intents limit 1`);
+  } catch (e) {
+    if (isMissingTable(e)) {
+      return {
+        ok: false,
+        message: 'ระบบยังติดตั้งตารางใบแจ้งชำระไม่ครบ',
+        detail: 'แจ้งผู้ดูแลระบบให้เปิดหน้า /setup แล้วกดรันอัปเดตฐานข้อมูล จากนั้นลองใหม่อีกครั้ง',
+      };
+    }
+    throw e;
+  }
 
   const who = payee();
   const qr = promptPayPayload(who.payee, amount);
@@ -135,7 +175,7 @@ export async function settleIntent(reference: string, slipId: string, paid: numb
  * twice.
  */
 export async function recentlySettled(companyId: string): Promise<Intent | null> {
-  return (
+  return guarded(async () =>
     (await q1<Intent>(
       `select * from payment_intent_view
         where company_id = $1 and status = 'PAID'

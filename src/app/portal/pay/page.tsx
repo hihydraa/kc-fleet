@@ -2,7 +2,7 @@ import { redirect } from 'next/navigation';
 import QRCode from 'qrcode';
 import Nav from '../nav';
 import { requirePortalUser } from '@/lib/portal-auth';
-import { liveIntent, recentlySettled } from '@/lib/intents';
+import { liveIntent, recentlySettled, IntentsNotInstalled } from '@/lib/intents';
 import { invoicesByDocs } from '@/lib/portal-data';
 import SlipForm from './slip-form';
 import Countdown from './countdown';
@@ -14,7 +14,29 @@ const baht = (n: number | string) =>
 
 export default async function Pay() {
   const me = await requirePortalUser();
-  const intent = await liveIntent(me.company_id);
+  let intent;
+  try {
+    intent = await liveIntent(me.company_id);
+  } catch (e) {
+    if (!(e instanceof IntentsNotInstalled)) throw e;
+    return (
+      <div className="pwrap">
+        <Nav active="/portal/invoices" user={me} />
+        <main className="pmain">
+          <h1>หน้าชำระเงินยังใช้ไม่ได้</h1>
+          <div className="warnbox">
+            <b>ฐานข้อมูลยังไม่มีตารางใบแจ้งชำระ</b>
+            <div style={{ marginTop: 6 }}>
+              ระบบเพิ่งอัปเดต แต่ยังไม่ได้ติดตั้งตารางใหม่ กรุณาแจ้งผู้ดูแลระบบให้เปิดหน้า
+              {' '}<span className="mono">/setup</span>{' '}แล้วกดรันอัปเดตฐานข้อมูล
+              บิลและวงเงินของคุณไม่ได้รับผลกระทบ
+            </div>
+          </div>
+          <p className="note"><a href="/portal">กลับหน้าภาพรวม</a></p>
+        </main>
+      </div>
+    );
+  }
 
   // No live request, but one settled a moment ago: this is the customer who
   // has just paid. Show them the receipt instead of bouncing them to the bill
