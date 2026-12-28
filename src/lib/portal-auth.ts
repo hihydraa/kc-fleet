@@ -70,18 +70,30 @@ export async function portalLogin(
 ): Promise<{ ok: true } | { ok: false; error: string }> {
   const name = username.trim().toLowerCase();
 
-  const row = await q1<{
-    fails: string; id: string | null; password_hash: string | null; active: boolean | null;
-  }>(
-    `select
-       (select count(*) from login_attempts la
-        where la.username = $1 and la.scope = 'portal' and la.ok = false
-          and la.at > now() - interval '10 minutes') as fails,
-       u.id, u.password_hash, u.active
-     from (select 1) as anchor
-     left join portal_users u on u.username = $1`,
-    [name]
-  );
+  let row: { fails: string; id: string | null; password_hash: string | null; active: boolean | null } | null;
+  try {
+    row = await q1(
+      `select
+         (select count(*) from login_attempts la
+          where la.username = $1 and la.scope = 'portal' and la.ok = false
+            and la.at > now() - interval '10 minutes') as fails,
+         u.id, u.password_hash, u.active
+       from (select 1) as anchor
+       left join portal_users u on u.username = $1`,
+      [name]
+    );
+  } catch (err) {
+    // A missing table reads to the user as "my password stopped working".
+    // Say what is actually wrong instead.
+    const msg = err instanceof Error ? err.message : String(err);
+    if (/relation .* does not exist|column .* does not exist/i.test(msg)) {
+      return {
+        ok: false,
+        error: 'ระบบยังไม่ได้ติดตั้งส่วนของลูกค้า — ให้ผู้ดูแลเปิดหน้า /setup แล้วกดอัปเดตฐานข้อมูลก่อน',
+      };
+    }
+    throw err;
+  }
   if (Number(row?.fails ?? 0) >= 8) {
     return { ok: false, error: 'ลองผิดหลายครั้งเกินไป กรุณารอสัก 10 นาที' };
   }

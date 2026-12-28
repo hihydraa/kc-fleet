@@ -8,7 +8,13 @@ export default function PortalLogin() {
   return (
     <main style={{ maxWidth: 380, margin: '13vh auto', padding: '0 24px' }}>
       <h1 style={{ marginBottom: 2 }}>KC Fleet</h1>
-      <p className="lede" style={{ marginBottom: 22 }}>สำหรับลูกค้า · เข้าสู่ระบบ</p>
+      <p className="lede" style={{ marginBottom: 18 }}>
+        <b>สำหรับลูกค้าของ KCP</b> — ดูบิลและแจ้งชำระของบริษัทคุณ
+      </p>
+      <div className="warnbox" style={{ fontSize: 12 }}>
+        บัญชีพนักงาน KCP ใช้ที่นี่ไม่ได้ เป็นคนละระบบกัน —
+        พนักงานเข้าที่ <a href="/login">หน้าเข้าสู่ระบบสำหรับพนักงาน</a>
+      </div>
       <form action={action} className="card">
         <div style={{ marginBottom: 12 }}>
           <label>ชื่อผู้ใช้</label>

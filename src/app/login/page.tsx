@@ -9,7 +9,9 @@ export default function Login() {
   return (
     <main style={{ maxWidth: 380, margin: '14vh auto', padding: '0 24px' }}>
       <h1 style={{ marginBottom: 2 }}>KC Fleet</h1>
-      <p className="lede" style={{ marginBottom: 22 }}>ฐานข้อมูลหลัก · เข้าสู่ระบบ</p>
+      <p className="lede" style={{ marginBottom: 22 }}>
+        <b>สำหรับพนักงาน KCP</b> · ฐานข้อมูลหลัก
+      </p>
 
       <form action={action} className="card">
         <div style={{ marginBottom: 12 }}>
@@ -27,6 +29,9 @@ export default function Login() {
           {pending ? 'กำลังเข้าสู่ระบบ…' : 'เข้าสู่ระบบ'}
         </button>
       </form>
+      <p className="note" style={{ textAlign: 'center' }}>
+        เป็นลูกค้าของ KCP ใช่ไหม เข้าที่ <a href="/portal/login">หน้าสำหรับลูกค้า</a>
+      </p>
     </main>
   );
 }
