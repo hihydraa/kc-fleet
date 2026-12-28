@@ -187,49 +187,123 @@ td.num{white-space:nowrap}
  input,select,textarea{font-size:16px;max-width:100%}
 }
 
-/* ---- customer portal ---- */
-.pwrap{min-height:100vh;background:var(--bg)}
-.pbar{background:#fff;border-bottom:1px solid var(--line);position:sticky;top:0;z-index:5}
-.pbar-in{max-width:1100px;margin:0 auto;padding:11px 24px;display:flex;align-items:center;
-  gap:22px;flex-wrap:wrap}
-.pbrand{font-weight:700;font-size:15px;line-height:1.2}
-.pbrand small{display:block;font-weight:400;font-size:11px;color:var(--dim)}
-.pbar nav{display:flex;gap:4px;flex-wrap:wrap}
-.pbar nav a{padding:7px 12px;border-radius:7px;color:var(--tx);font-size:13.5px}
-.pbar nav a:hover{background:#f0f3f7;text-decoration:none}
-.pbar nav a.on{background:#eaf1fb;color:var(--acc);font-weight:600}
-.pwho{margin-left:auto;text-align:right;line-height:1.35}
-.pwho b{display:block;font-size:13px}
-.pwho span{display:block;font-size:11px;color:var(--dim)}
-.pwho button{font-size:11.5px}
-.pmain{max-width:1100px;margin:0 auto;padding:24px 24px 70px}
-.pcards{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));margin:16px 0 18px}
-.pcard{background:#fff;border:1px solid var(--line);border-radius:11px;padding:14px 16px;
-  border-left:4px solid var(--line)}
-.pcard span{font-size:11.5px;color:var(--dim);display:block}
-.pcard b{display:block;font-size:25px;font-weight:700;line-height:1.3;font-variant-numeric:tabular-nums}
-.pcard em{font-style:normal;font-size:11.5px;color:var(--dim)}
-.pcard.big b{font-size:30px}
-.pcard.GREEN{border-left-color:var(--ok)}
-.pcard.GREEN b{color:var(--ok)}
-.pcard.AMBER{border-left-color:var(--warn)}
-.pcard.AMBER b{color:var(--warn)}
-.pcard.RED{border-left-color:var(--bad)}
-.pcard.RED b{color:var(--bad)}
-.okbox{background:#e6f4ec;border:1px solid #bfe3ce;color:#14633c;border-radius:8px;
-  padding:10px 13px;font-size:12.5px;margin-bottom:14px}
-table.picks tr.dim{opacity:.55}
-table.picks td,table.picks th{padding:7px 9px}
-.paytotal{display:flex;align-items:baseline;gap:10px;margin-top:14px;padding-top:12px;
-  border-top:1px solid var(--line)}
-.paytotal span{font-size:12.5px;color:var(--dim)}
-.paytotal b{font-size:23px;font-weight:700;font-variant-numeric:tabular-nums}
-.paytotal em{font-style:normal;font-size:12px;color:var(--dim);margin-left:auto}
-.payresult{margin-top:14px;padding:11px 14px;border-radius:8px;font-size:13px}
-.payresult.ok{background:#e6f4ec;color:#14633c}
+/* ================= customer portal =================
+   Built mobile-first on purpose: the person opening this is a haulage owner
+   on a phone, often standing somewhere noisy. One number matters more than
+   everything else on the screen, so it gets the space.                      */
+
+.pwrap{min-height:100vh;background:#f4f6fb;padding-bottom:78px}
+
+/* ---- top bar ---- */
+.pbar{background:linear-gradient(135deg,#123fae,#2861fa);color:#fff}
+.pbar-in{max-width:1040px;margin:0 auto;padding:14px 20px;display:flex;align-items:center;gap:16px}
+.pbar .logo{height:30px;width:auto;filter:brightness(0) invert(1);opacity:.95;flex:none}
+.pbrand{font-weight:700;font-size:15px;line-height:1.15;flex:none}
+.pbrand small{display:block;font-weight:400;font-size:11px;opacity:.75}
+.pbar nav{display:none;gap:3px;margin-left:12px}
+.pbar nav a{padding:7px 13px;border-radius:9px;color:#dce7ff;font-size:13.5px;font-weight:500}
+.pbar nav a:hover{background:#ffffff1f;color:#fff;text-decoration:none}
+.pbar nav a.on{background:#fff;color:#123fae;font-weight:600}
+.pwho{margin-left:auto;text-align:right;line-height:1.3;min-width:0}
+.pwho b{display:block;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:46vw}
+.pwho span{display:block;font-size:10.5px;opacity:.78}
+.pwho button{font-size:11px;color:#dce7ff;background:none;border:none;padding:2px 0;font-weight:500}
+.pwho button:hover{color:#fff;text-decoration:underline}
+
+/* ---- bottom tabs, phones only ---- */
+.ptabs{position:fixed;left:0;right:0;bottom:0;z-index:20;display:flex;
+  background:#fff;border-top:1px solid #e3e8f2;padding:6px 4px 8px;
+  box-shadow:0 -2px 14px #10275c0f}
+.ptabs a{flex:1;display:flex;flex-direction:column;align-items:center;gap:3px;
+  padding:5px 2px;color:#8792a8;font-size:10.5px;font-weight:500;border-radius:10px}
+.ptabs a:hover{text-decoration:none}
+.ptabs a.on{color:#1b4ed8}
+.ptabs svg{width:21px;height:21px}
+
+.pmain{max-width:1040px;margin:0 auto;padding:18px 16px 30px}
+.pmain h1{font-size:19px;margin-bottom:3px}
+.pmain h2{font-size:14.5px;margin:24px 0 9px}
+
+/* ---- the number they came for ---- */
+.phero{background:linear-gradient(135deg,#123fae,#2861fa);color:#fff;border-radius:20px;
+  padding:20px 22px 22px;box-shadow:0 10px 26px #1a3f9e24;margin-bottom:14px}
+.phero .cap{font-size:12px;opacity:.82}
+.phero .amt{font-size:40px;font-weight:700;line-height:1.1;margin:2px 0 1px;
+  font-variant-numeric:tabular-nums;letter-spacing:-.5px}
+.phero .amt small{font-size:17px;font-weight:500;opacity:.8;margin-left:5px}
+.phero .meta{font-size:12px;opacity:.85}
+.phero .track{height:7px;border-radius:99px;background:#ffffff2e;margin:14px 0 7px;overflow:hidden}
+.phero .track i{display:block;height:100%;border-radius:99px;background:#fff}
+.phero.AMBER .track i{background:#ffd978}
+.phero.RED{background:linear-gradient(135deg,#9d2420,#d04a3f)}
+.phero.RED .track i{background:#ffd2cd}
+.phero .state{display:inline-flex;align-items:center;gap:6px;background:#ffffff26;
+  border-radius:99px;padding:3px 11px;font-size:12px;font-weight:600;margin-top:4px}
+.phero .state i{width:7px;height:7px;border-radius:50%;background:currentColor}
+
+.pstats{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));margin-bottom:16px}
+.pstat{background:#fff;border-radius:15px;padding:13px 15px;box-shadow:0 2px 8px #17386e08}
+.pstat span{font-size:11.5px;color:var(--dim);display:block}
+.pstat b{display:block;font-size:21px;font-weight:700;line-height:1.35;font-variant-numeric:tabular-nums}
+.pstat em{font-style:normal;font-size:11.5px;color:var(--dim)}
+.pstat.RED b{color:var(--bad)}
+.pstat.GREEN b{color:var(--ok)}
+
+.pwrap .card{border-radius:17px;box-shadow:0 2px 8px #17386e08;border-color:#e7ebf4}
+.okbox{background:#e8f6ee;border:1px solid #bfe3ce;color:#14633c;border-radius:13px;
+  padding:11px 14px;font-size:12.5px;margin-bottom:14px}
+.pwrap .warnbox{border-radius:13px}
+
+/* ---- bills: table on desktop, cards on a phone ---- */
+.ptable{background:#fff;border-radius:17px;box-shadow:0 2px 8px #17386e08;overflow:hidden}
+.ptable table{font-size:13px}
+.ptable th{padding:10px 14px;background:#fafbfe}
+.ptable td{padding:11px 14px}
+
+.paymark{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;margin-top:16px;
+  padding:14px 16px;background:#f2f6ff;border-radius:14px}
+
+.paymark span{color:#52627f}
+.paymark b{font-size:26px;font-weight:700;font-variant-numeric:tabular-nums;color:#123fae}
+.paymark em{font-style:normal;font-size:12px;color:var(--dim);margin-left:auto}
+.bigbtn{width:100%;padding:14px;font-size:15px;border-radius:13px;margin-top:12px}
+.payresult{margin-top:14px;padding:13px 15px;border-radius:13px;font-size:13px}
+.payresult.ok{background:#e8f6ee;color:#14633c}
 .payresult.bad{background:#fbeae8;color:var(--bad)}
-@media (max-width:640px){
-  .pbar-in{padding:10px 14px;gap:12px}
-  .pwho{margin-left:0;text-align:left;width:100%}
-  .pmain{padding:18px 14px 60px}
+.filebox{border:1.5px dashed #c3d0e8;border-radius:13px;padding:13px;background:#fafbff}
+.filebox label{font-size:12px;color:#52627f;margin-bottom:6px}
+
+@media (min-width:760px){
+  .pbar nav{display:flex}
+  .ptabs{display:none}
+  .pwrap{padding-bottom:0}
+  .pmain{padding:24px 20px 60px}
+  .phero{display:flex;align-items:flex-end;gap:30px}
+  .phero .left{flex:1}
+  .phero .track{width:260px;margin-bottom:4px}
 }
+@media (max-width:759px){
+  .ptable table,.ptable thead,.ptable tbody,.ptable tr,.ptable td{display:block;width:100%}
+  .ptable thead{display:none}
+  .ptable tr{border-bottom:1px solid #eef1f7;padding:11px 14px}
+  .ptable tr:last-child{border-bottom:none}
+  .ptable td{border:none;padding:3px 0;display:flex;justify-content:space-between;gap:14px;
+    align-items:baseline;text-align:right}
+  .ptable td::before{content:attr(data-label);color:var(--dim);font-size:11.5px;
+    text-align:left;flex:none;font-weight:500}
+  .ptable td.lead{font-size:15px;font-weight:700;text-align:left;padding-bottom:5px}
+  .ptable td.lead::before{content:none}
+  .ptable td.num{text-align:right}
+  .ptable td.pick{justify-content:flex-start}
+  .ptable td.pick::before{content:none}
+}
+
+/* The browser's raw file control is the one thing on the payment screen that
+   does not look like the rest of the product, and it sits right before the
+   button people are nervous about pressing. */
+input[type=file]{font-size:13px;padding:6px 0;border:none;background:none}
+input[type=file]::file-selector-button{font-family:var(--f);font-size:13px;font-weight:600;
+  padding:9px 15px;border-radius:10px;border:1px solid #c9d6ee;background:#fff;color:#1b4ed8;
+  margin-right:11px;cursor:pointer}
+input[type=file]::file-selector-button:hover{background:#f2f6ff}
+.filebox input[type=file]{width:100%}

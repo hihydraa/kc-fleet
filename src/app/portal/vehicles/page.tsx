@@ -31,7 +31,7 @@ export default async function PortalVehicles() {
           รถที่ยังไม่มีแท็กจะไม่ถูกระบบรู้จักที่หน้าลาน
         </p>
 
-        <div className="card" style={{ padding: 0 }}>
+        <div className="ptable">
           <table>
             <thead>
               <tr>
@@ -43,19 +43,19 @@ export default async function PortalVehicles() {
             <tbody>
               {cars.map((v) => (
                 <tr key={v.id} style={v.status === 'ACTIVE' ? undefined : { opacity: 0.5 }}>
-                  <td><b>{v.plate}</b></td>
-                  <td>{v.vehicle_type ?? '—'}</td>
-                  <td>
+                  <td className="lead">{v.plate}</td>
+                  <td data-label="ประเภท">{v.vehicle_type ?? '—'}</td>
+                  <td data-label="แท็ก">
                     {v.epc
                       ? <span className="pill GREEN"><i />ผูกแล้ว</span>
                       : <span className="pill AMBER"><i />ยังไม่ผูก</span>}
                   </td>
-                  <td className="num">{v.fills_30d}</td>
-                  <td className="num">
+                  <td className="num" data-label="เติม 30 วัน">{v.fills_30d}</td>
+                  <td className="num" data-label="ลิตรรวม">
                     {v.litres_30d ? Number(v.litres_30d).toLocaleString('th-TH') : '—'}
                   </td>
-                  <td>{v.last_fill ? new Date(v.last_fill).toLocaleDateString('th-TH') : 'ยังไม่เคย'}</td>
-                  <td>{v.status === 'ACTIVE' ? 'ใช้งาน' : 'พักใช้งาน'}</td>
+                  <td data-label="เติมล่าสุด">{v.last_fill ? new Date(v.last_fill).toLocaleDateString('th-TH') : 'ยังไม่เคย'}</td>
+                  <td data-label="สถานะ">{v.status === 'ACTIVE' ? 'ใช้งาน' : 'พักใช้งาน'}</td>
                 </tr>
               ))}
               {cars.length === 0 && <tr><td colSpan={7} className="empty">ยังไม่มีรถลงทะเบียน</td></tr>}
@@ -64,19 +64,19 @@ export default async function PortalVehicles() {
         </div>
 
         <h2>การเติมแยกรายคัน</h2>
-        <div className="card" style={{ padding: 0 }}>
+        <div className="ptable">
           <table>
             <thead>
-              <tr><th>เวลา</th><th>ทะเบียน</th><th>หัวจ่าย</th><th className="num">ลิตร</th><th className="num">ยอด</th></tr>
+              <tr><th>ทะเบียน</th><th>เวลา</th><th>หัวจ่าย</th><th className="num">ลิตร</th><th className="num">ยอด</th></tr>
             </thead>
             <tbody>
               {fills.slice(0, 40).map((f) => (
                 <tr key={f.id}>
-                  <td>{new Date(f.started_at).toLocaleString('th-TH')}</td>
-                  <td><b>{f.plate ?? '—'}</b></td>
-                  <td>{f.pump_code}</td>
-                  <td className="num">{f.litres ? Number(f.litres).toLocaleString('th-TH') : '—'}</td>
-                  <td className="num">{f.amount ? money(f.amount) : '—'}</td>
+                  <td className="lead">{f.plate ?? '—'}</td>
+                  <td data-label="เวลา">{new Date(f.started_at).toLocaleString('th-TH')}</td>
+                  <td data-label="หัวจ่าย">{f.pump_code}</td>
+                  <td className="num" data-label="ลิตร">{f.litres ? Number(f.litres).toLocaleString('th-TH') : '—'}</td>
+                  <td className="num" data-label="ยอด">{f.amount ? money(f.amount) : '—'}</td>
                 </tr>
               ))}
               {fills.length === 0 && <tr><td colSpan={5} className="empty">ยังไม่มีรายการเติม</td></tr>}

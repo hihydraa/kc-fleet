@@ -43,7 +43,7 @@ export default async function PortalInvoices() {
             {/* A view-only account still needs the outstanding bills: that is
                 the main thing they come here for. Only the payment form goes. */}
             <h2>บิลที่ค้างชำระ</h2>
-            <div className="card" style={{ padding: 0 }}>
+            <div className="ptable">
               <table>
                 <thead>
                   <tr>
@@ -54,16 +54,16 @@ export default async function PortalInvoices() {
                 <tbody>
                   {open.map((i) => (
                     <tr key={i.id}>
-                      <td><b>{i.document_no}</b></td>
-                      <td>{i.doc_date ? new Date(i.doc_date).toLocaleDateString('th-TH') : '—'}</td>
-                      <td>
+                      <td className="lead">{i.document_no}</td>
+                      <td data-label="วันที่">{i.doc_date ? new Date(i.doc_date).toLocaleDateString('th-TH') : '—'}</td>
+                      <td data-label="ครบกำหนด">
                         {i.due_date ? new Date(i.due_date).toLocaleDateString('th-TH') : '—'}
                         {i.overdue_days > 0 && (
                           <span style={{ color: 'var(--bad)', fontSize: 11.5 }}> (+{i.overdue_days} วัน)</span>
                         )}
                       </td>
-                      <td className="num"><b>{money(i.outstanding)}</b></td>
-                      <td>
+                      <td className="num" data-label="ยอดค้าง"><b>{money(i.outstanding)}</b></td>
+                      <td data-label="สถานะ">
                         {i.pending_status
                           ? <span className="pill AMBER"><i />แจ้งชำระแล้ว รอบัญชี</span>
                           : i.overdue_days > 0
@@ -80,7 +80,7 @@ export default async function PortalInvoices() {
         )}
 
         <h2>บิลที่ชำระแล้ว</h2>
-        <div className="card" style={{ padding: 0 }}>
+        <div className="ptable">
           <table>
             <thead>
               <tr><th>เลขที่บิล</th><th>วันที่</th><th className="num">มูลค่า</th><th className="num">ชำระแล้ว</th></tr>
@@ -88,10 +88,10 @@ export default async function PortalInvoices() {
             <tbody>
               {paid.map((i) => (
                 <tr key={i.id}>
-                  <td>{i.document_no}</td>
-                  <td>{i.doc_date ? new Date(i.doc_date).toLocaleDateString('th-TH') : '—'}</td>
-                  <td className="num">{money(i.amount)}</td>
-                  <td className="num">{money(i.paid)}</td>
+                  <td className="lead">{i.document_no}</td>
+                  <td data-label="วันที่">{i.doc_date ? new Date(i.doc_date).toLocaleDateString('th-TH') : '—'}</td>
+                  <td className="num" data-label="มูลค่า">{money(i.amount)}</td>
+                  <td className="num" data-label="ชำระแล้ว">{money(i.paid)}</td>
                 </tr>
               ))}
               {paid.length === 0 && <tr><td colSpan={4} className="empty">ยังไม่มีบิลที่ชำระแล้ว</td></tr>}

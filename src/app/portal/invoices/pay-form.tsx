@@ -37,7 +37,7 @@ export default function PayForm({ invoices, available }: { invoices: Inv[]; avai
         <p className="empty" style={{ padding: 0 }}>ไม่มีบิลค้างชำระ</p>
       ) : (
         <>
-          <table className="picks">
+          <div className="ptable"><table className="picks">
             <thead>
               <tr>
                 <th style={{ width: 34 }}></th><th>เลขที่บิล</th><th>วันที่</th>
@@ -47,7 +47,7 @@ export default function PayForm({ invoices, available }: { invoices: Inv[]; avai
             <tbody>
               {invoices.map((i) => (
                 <tr key={i.document_no} className={i.pending ? 'dim' : undefined}>
-                  <td>
+                  <td className="pick">
                     <input
                       type="checkbox" name="doc" value={i.document_no}
                       checked={picked.has(i.document_no)}
@@ -56,23 +56,23 @@ export default function PayForm({ invoices, available }: { invoices: Inv[]; avai
                       style={{ width: 'auto' }}
                     />
                   </td>
-                  <td><b>{i.document_no}</b></td>
-                  <td>{i.doc_date ? new Date(i.doc_date).toLocaleDateString('th-TH') : '—'}</td>
-                  <td>
+                  <td className="lead">{i.document_no}</td>
+                  <td data-label="วันที่">{i.doc_date ? new Date(i.doc_date).toLocaleDateString('th-TH') : '—'}</td>
+                  <td data-label="ครบกำหนด">
                     {i.overdue_days > 0
                       ? <span style={{ color: 'var(--bad)', fontWeight: 600 }}>เกิน {i.overdue_days} วัน</span>
                       : 'ยังไม่ถึงกำหนด'}
                   </td>
-                  <td className="num">
+                  <td className="num" data-label="ยอดค้าง">
                     {baht(i.outstanding)}
                     {i.pending && <div style={{ fontSize: 11, color: 'var(--warn)' }}>แจ้งชำระแล้ว</div>}
                   </td>
                 </tr>
               ))}
             </tbody>
-          </table>
+          </table></div>
 
-          <div className="paytotal">
+          <div className="paymark">
             <span>ยอดที่ต้องโอน</span>
             <b>{baht(total)} บาท</b>
             <em>{chosen.length} บิล</em>
@@ -93,15 +93,13 @@ export default function PayForm({ invoices, available }: { invoices: Inv[]; avai
             </div>
           )}
 
-          <div className="row" style={{ marginTop: 14 }}>
-            <div className="fld">
-              <label>แนบสลิปโอนเงิน</label>
-              <input type="file" name="slip" accept="image/*,.pdf" required />
-            </div>
-            <button type="submit" disabled={pending || chosen.length === 0}>
-              {pending ? 'กำลังตรวจสลิป…' : 'แจ้งชำระ'}
-            </button>
+          <div className="filebox" style={{ marginTop: 14 }}>
+            <label>แนบสลิปโอนเงิน</label>
+            <input type="file" name="slip" accept="image/*,.pdf" required />
           </div>
+          <button type="submit" className="bigbtn" disabled={pending || chosen.length === 0}>
+            {pending ? 'กำลังตรวจสลิป…' : 'แจ้งชำระ ' + baht(total) + ' บาท'}
+          </button>
 
           <p className="note">
             วงเงินที่ใช้ได้ตอนนี้ {baht(available)} บาท · ระบบอ่านยอดเงินจากสลิปเอง

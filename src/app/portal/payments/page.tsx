@@ -26,7 +26,7 @@ export default async function PortalPayments() {
           ทุกสลิปที่แจ้งเข้ามา ทั้งที่ผ่านและไม่ผ่าน พร้อมสถานะว่าเดินไปถึงขั้นไหนแล้ว
         </p>
 
-        <div className="card" style={{ padding: 0 }}>
+        <div className="ptable">
           <table>
             <thead>
               <tr>
@@ -39,10 +39,10 @@ export default async function PortalPayments() {
                 const step = p.draft_status ? STEP[p.draft_status] : null;
                 return (
                   <tr key={p.id}>
-                    <td>{new Date(p.created_at).toLocaleString('th-TH')}</td>
-                    <td><span className="tag">{p.trans_ref}</span></td>
-                    <td className="num"><b>{money(p.amount)}</b></td>
-                    <td>
+                    <td className="lead">{new Date(p.created_at).toLocaleString('th-TH')}</td>
+                    <td data-label="เลขอ้างอิง"><span className="tag">{p.trans_ref}</span></td>
+                    <td className="num" data-label="ยอด"><b>{money(p.amount)}</b></td>
+                    <td data-label="ผลตรวจสลิป">
                       {p.status === 'ACCEPTED'
                         ? <span className="pill GREEN"><i />ผ่าน</span>
                         : <>
@@ -52,12 +52,12 @@ export default async function PortalPayments() {
                             </div>
                           </>}
                     </td>
-                    <td>
+                    <td data-label="สถานะ">
                       {step
                         ? <span className={'pill ' + step.pill}><i />{step.label}</span>
                         : p.status === 'ACCEPTED' ? '—' : ''}
                     </td>
-                    <td>{p.vansale_receipt_no ?? '—'}</td>
+                    <td data-label="เลขใบรับชำระ">{p.vansale_receipt_no ?? '—'}</td>
                   </tr>
                 );
               })}
