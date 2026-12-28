@@ -344,3 +344,54 @@ input[type=file]::file-selector-button:hover{background:#f2f6ff}
   background:#1f8a53;color:#fff;font-size:22px;display:grid;place-items:center}
 .paidcard b{display:block;font-size:26px;font-weight:700;color:#146b3f;line-height:1.2}
 .paidcard span{display:block;font-size:12.5px;color:#43705a;margin-top:2px}
+
+/* ---- performance dashboard ---- */
+.chart{margin:0;background:#fff;border:1px solid #e3e9f4;border-radius:17px;
+  padding:14px 14px 8px;box-shadow:0 3px 10px #17386e04}
+.chart svg{display:block;width:100%;height:auto;overflow:visible}
+.chart .grid{stroke:#eaeff8;stroke-width:1}          /* hairline, solid, recessive */
+.chart .tick{font-size:10px;fill:#8794aa;font-family:var(--f)}
+.chart .xlab{font-size:11px;fill:#5b6b85;text-anchor:middle;font-family:var(--f)}
+.chart .bar{fill:#2861fa}
+.chart .hit{fill:transparent}
+.chart .tip{font-size:11.5px;font-weight:700;fill:#123fae;text-anchor:middle;font-family:var(--f)}
+.chart .hov{font-size:11.5px;font-weight:700;fill:#123fae;text-anchor:middle;
+  font-family:var(--f);opacity:0;pointer-events:none}
+.chart .col:hover .bar{fill:#123fae}
+.chart .col:hover .hov{opacity:1}
+.chart .col:hover .tip{opacity:0}
+.tableview{margin-top:6px;border-top:1px solid #eef2f8;padding-top:6px}
+.tableview summary{font-size:12px;color:#5b6b85;cursor:pointer;padding:4px 2px}
+.tableview table{width:100%;font-size:12.5px;margin-top:6px}
+.tableview td,.tableview th{padding:4px 6px}
+.tableview .num{font-variant-numeric:tabular-nums}
+
+.usebars{background:#fff;border:1px solid #e3e9f4;border-radius:17px;padding:4px 16px 14px;
+  box-shadow:0 3px 10px #17386e04}
+.usebar{padding:9px 0;border-bottom:1px solid #f1f5fb}
+.usebar:last-child{border-bottom:none}
+.usebar .top{display:flex;justify-content:space-between;align-items:baseline;gap:10px;font-size:13px}
+.usebar .top b{font-weight:600}
+.usebar .top span{color:#5b6b85;font-size:12px;font-variant-numeric:tabular-nums}
+.usebar .track{height:10px;background:#eef3fb;border-radius:0 5px 5px 0;margin-top:6px}
+.usebar .track i{display:block;height:10px;background:#2861fa;border-radius:0 4px 4px 0}
+
+.flags{display:grid;gap:9px}
+.flag{display:flex;gap:11px;align-items:flex-start;background:#fff;border:1px solid #e3e9f4;
+  border-radius:13px;padding:11px 13px}
+.flag .ic{flex:0 0 auto;width:25px;height:25px;border-radius:7px;display:grid;place-items:center;
+  font-size:13px;font-weight:700}
+.flag.NIGHT .ic{background:#efeafd;color:#5733c7}
+.flag.CLOSE .ic{background:#fdf4e0;color:#8a6100}
+.flag.BIG   .ic{background:#fdeceb;color:#a0291f}
+.flag b{display:block;font-size:13px}
+.flag span{display:block;font-size:12px;color:#5b6b85;margin-top:1px}
+.twocol{display:grid;gap:14px}
+@media (min-width:860px){.twocol{grid-template-columns:1fr 1fr;align-items:start}}
+/* The direction is in the words, not only in the arrow: an arrow added by CSS
+   is invisible to a screen reader, so on its own it hides the one thing the
+   figure is saying. */
+.pstat .delta{display:block;font-style:normal;font-size:11.5px;font-weight:600;
+  margin-top:3px;color:#5b6b85}
+.pstat .delta.up::before{content:'▲ ';font-size:9px}
+.pstat .delta.down::before{content:'▼ ';font-size:9px}

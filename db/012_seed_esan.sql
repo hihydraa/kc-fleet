@@ -114,4 +114,70 @@ where not exists (
     and s.started_at = ((current_date - f.n) + f.at) at time zone 'Asia/Bangkok' 
 );
 
+-- ------------------------------------- 4. five months of earlier history
+-- Enough past for the performance dashboard to have a trend to draw. Values
+-- are derived from the row number rather than random(), so re-running this
+-- file produces the same rows and the guard below really does catch them.
+insert into pump_sessions
+  (pump_point_id, vehicle_id, company_id, tag_code, plate, status,
+   credit_status_at_read, available_at_read, captured_at_read,
+   litres, amount, staff, started_at, finished_at)
+select p.id, v.id, v.company_id, t.epc, v.plate, 'DONE', 'GREEN', 42000.00,
+       g.ts, g.litres, round(g.litres * g.price, 2),
+       case when g.n % 3 = 0 then 'สมชาย' when g.n % 3 = 1 then 'นฤมล' else 'ประสิทธิ์' end,
+       g.ts, g.ts + interval '9 minutes'
+from (
+  select n,
+         1 + (n * 7) % 20                                   as slot,
+         (n % 4)                                            as pump,
+         (280 + (n * 53) % 300)::numeric(10,2)              as litres,
+         (31.50 + (n % 7) * 0.25)::numeric(10,4)            as price,
+         (((current_date - (14 + (n * 17) % 150))
+            + (time '06:00' + ((n * 37) % 780) * interval '1 minute'))
+          at time zone 'Asia/Bangkok')                      as ts
+  from generate_series(1, 95) as n
+) g
+join (select id, code, row_number() over (order by code) - 1 as k from pump_points) p on p.k = g.pump
+join (
+  select v.*, row_number() over (order by v.plate) as k
+  from vehicles v join fleet_companies c on c.id = v.company_id
+  where c.vansale_customer_code = 'ST51315'
+) v on v.k = g.slot
+join vehicle_tags t on t.vehicle_id = v.id and t.unbound_at is null
+where not exists (
+  select 1 from pump_sessions s where s.vehicle_id = v.id and s.started_at = g.ts
+);
+
+-- ------------------------------------------ 5. a few fills worth a look
+-- The dashboard flags unusual fills. With only tidy data there is nothing to
+-- flag and the feature cannot be seen working, so these three are deliberate:
+-- one at night, one pair close together, one well above that lorry's usual.
+insert into pump_sessions
+  (pump_point_id, vehicle_id, company_id, tag_code, plate, status,
+   credit_status_at_read, available_at_read, captured_at_read,
+   litres, amount, staff, started_at, finished_at)
+select p.id, v.id, v.company_id, t.epc, v.plate, 'DONE', 'GREEN', 39000.00,
+       o.ts, o.litres, round(o.litres * 32.15, 2), 'สมชาย', o.ts, o.ts + interval '10 minutes'
+from (values
+  (3,  13, 540.00, time '02:41'),   -- middle of the night
+  (7,   5, 430.00, time '09:20'),   -- and again 38 minutes later
+  (7,   5, 395.00, time '09:58'),
+  (11,  9, 980.00, time '10:15')    -- far more than that lorry normally takes
+) as raw(dayback, slot, litres, at)
+cross join lateral (
+  select raw.slot, raw.litres,
+         ((current_date - raw.dayback) + raw.at) at time zone 'Asia/Bangkok' as ts
+) o
+join (select id, row_number() over (order by code) - 1 as k from pump_points) p
+  on p.k = (o.slot % 4)
+join (
+  select v.*, row_number() over (order by v.plate) as k
+  from vehicles v join fleet_companies c on c.id = v.company_id
+  where c.vansale_customer_code = 'ST51315'
+) v on v.k = o.slot
+join vehicle_tags t on t.vehicle_id = v.id and t.unbound_at is null
+where not exists (
+  select 1 from pump_sessions s where s.vehicle_id = v.id and s.started_at = o.ts
+);
+
 commit;
