@@ -3,13 +3,11 @@
   "version": "1.0.0",
   "private": true,
   "type": "module",
-  "description": "Pulls bills and credit out of Vansale and keys receipts back in. Runs on its own machine, never on Vercel.",
+  "description": "ดึงบิลจาก Vansale เข้าระบบ Fleet — HTTP ล้วน ไม่ใช้เบราว์เซอร์ จึงไม่ต้องมีเครื่องเปิดตลอด",
   "scripts": {
     "start": "node src/run.js",
     "once": "node src/run.js --once",
-    "test": "node test/loop.test.js"
-  },
-  "dependencies": {
-    "playwright": "^1.49.0"
+    "test": "node test/vansale-http.test.js",
+    "test:all": "node test/vansale-http.test.js && node test/pull-e2e.test.js && node test/loop.test.js"
   }
 }

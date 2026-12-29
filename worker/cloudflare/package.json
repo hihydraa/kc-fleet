@@ -1,0 +1,13 @@
+{
+  "name": "kc-fleet-vansale-pull",
+  "private": true,
+  "type": "module",
+  "description": "ตัวดึงข้อมูล Vansale รายชั่วโมง บน Cloudflare Workers",
+  "scripts": {
+    "deploy": "wrangler deploy",
+    "tail": "wrangler tail"
+  },
+  "devDependencies": {
+    "wrangler": "^3.90.0"
+  }
+}
