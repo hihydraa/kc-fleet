@@ -5,6 +5,7 @@ import { q, q1 } from '@/lib/db';
 import { audit } from '@/lib/audit';
 import { requireEditor } from '@/lib/auth';
 import { allocateFifo, type OpenInvoice } from '@/lib/allocate';
+import { enqueueReceipt } from '@/lib/jobs';
 
 const str = (fd: FormData, k: string) => String(fd.get(k) ?? '').trim();
 
@@ -20,6 +21,10 @@ export async function confirmDraft(fd: FormData) {
      where id = $1 and status = 'DRAFT'`,
     [id, me.username]
   );
+  // Confirmed is the moment this becomes work for the bot. In SHADOW the job
+  // still runs and still reports what it would have keyed; it just does not
+  // press save.
+  await enqueueReceipt(id);
   await audit({ actor: me.username, action: 'confirm', entity: 'allocation_draft', entityId: id });
   revalidatePath('/allocations');
 }

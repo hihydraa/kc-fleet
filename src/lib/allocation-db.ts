@@ -2,6 +2,7 @@ import 'server-only';
 import { q, q1 } from './db';
 import { allocateFifo, type OpenInvoice } from './allocate';
 import { audit } from './audit';
+import { enqueueReceipt } from './jobs';
 
 export type DraftOutcome = {
   draftId: string | null;
@@ -89,6 +90,12 @@ export async function draftForSlip(
     );
   }
   await q(`update provisional_credits set draft_id = $1 where slip_id = $2`, [draft!.id, slipId]);
+
+  // An AUTO company skips the confirm screen, so this is the only place its
+  // draft can reach the bot's queue. Without this line AUTO customers would
+  // have their receipts silently left for someone to key by hand, which is
+  // the opposite of what AUTO means.
+  if (autoConfirmed && plan.lines.length > 0) await enqueueReceipt(draft!.id);
   await audit({
     actor, action: 'draft', entity: 'allocation_draft', entityId: draft!.id,
     after: { amount, allocated: plan.allocated, remainder: plan.remainder, mode },

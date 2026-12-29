@@ -31,6 +31,8 @@ const ITEMS: Item[] = [
     icon: 'M5 3h14v18H5zM8 12l3 3 5-6' },
   { href: '/allocations', label: 'ตัดรับชำระ',
     icon: 'M2 5h20v14H2zM2 10h20M6 15h4' },
+  { href: '/worker', label: 'บอท Vansale',
+    icon: 'M9 3h6v3H9zM4 6h16v12H4zM8 10h.01M12 10h.01M16 10h.01M8 14h8' },
   { href: '/banks', label: 'บัญชีรับเงิน',
     icon: 'M2 9l10-6 10 6zM5 12v6M12 12v6M19 12v6M2 21h20' },
 ];

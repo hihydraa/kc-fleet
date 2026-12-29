@@ -1,0 +1,15 @@
+{
+  "name": "kc-fleet-worker",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Pulls bills and credit out of Vansale and keys receipts back in. Runs on its own machine, never on Vercel.",
+  "scripts": {
+    "start": "node src/run.js",
+    "once": "node src/run.js --once",
+    "test": "node test/loop.test.js"
+  },
+  "dependencies": {
+    "playwright": "^1.49.0"
+  }
+}
