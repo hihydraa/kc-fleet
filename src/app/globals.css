@@ -451,3 +451,18 @@ input[type=file]::file-selector-button:hover{background:#f2f6ff}
   border:1px solid #d7dfee;border-radius:9px}
 .mgrid button{font-family:var(--f);font-size:13px;font-weight:600;cursor:pointer;
   padding:9px 16px;border-radius:10px;border:none;background:#174eca;color:#fff;height:37px}
+
+/* ---- schema behind deploy ---- */
+.schemawarn{background:#fdf4e0;border:1px solid #edd9a6;color:#7a5600;border-radius:13px;
+  padding:12px 15px;margin:0 0 15px;font-size:13px}
+.schemawarn b{display:block;font-size:14px;margin-bottom:3px}
+.schemawarn a{color:#7a5600;font-weight:600;text-decoration:underline}
+.schemawarn .small{margin-top:4px;font-size:12px;opacity:0.8}
+.errwrap{max-width:560px;margin:70px auto;padding:0 22px;font-family:var(--f);text-align:center}
+.errwrap h1{font-size:22px;margin-bottom:12px}
+.errwrap p{font-size:14px;line-height:1.65;color:#394a68;margin:9px 0}
+.errwrap a{color:#123fae;font-weight:600}
+.errbtns{display:flex;gap:10px;justify-content:center;align-items:center;margin-top:18px}
+.errbtns button{font-family:var(--f);font-size:13.5px;font-weight:600;cursor:pointer;
+  padding:10px 20px;border-radius:10px;border:none;background:#174eca;color:#fff}
+.errwrap .small{font-size:11.5px;color:#8794aa;margin-top:18px}

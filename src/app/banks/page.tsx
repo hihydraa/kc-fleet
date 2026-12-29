@@ -1,4 +1,5 @@
 import Nav from '@/components/Nav';
+import SchemaBanner from '@/components/SchemaBanner';
 import { q } from '@/lib/db';
 import { requireUser, canEdit } from '@/lib/auth';
 import AddForm from './add-form';
@@ -23,6 +24,7 @@ export default async function Banks() {
     <div className="shell">
       <Nav active="/banks" user={me} />
       <main>
+        <SchemaBanner />
         <h1>บัญชีรับเงินของ KCP</h1>
         <p className="lede">
           ด่านที่กันไม่ให้ใครโอนเข้าบัญชีอื่นแล้วเอาสลิปมาขอวงเงิน ระบบจะรับสลิปเฉพาะที่โอนเข้าบัญชีในรายการนี้เท่านั้น

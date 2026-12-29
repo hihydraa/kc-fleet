@@ -1,6 +1,7 @@
 import { revalidatePath } from 'next/cache';
 import { isMock } from '@/lib/easyslip';
 import Nav from '@/components/Nav';
+import SchemaBanner from '@/components/SchemaBanner';
 import { requireUser, requireSuperadmin } from '@/lib/auth';
 import { q } from '@/lib/db';
 import { money, freshness, STATUS_LABEL, ALLOC_LABEL, type CreditStatus } from '@/lib/credit';
@@ -88,6 +89,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ s
     <div className="shell dashboard">
       <Nav active="/" user={me} />
       <main>
+        <SchemaBanner />
         <header className="overview">
           <div><h1>ภาพรวมสาขาสีดา</h1><p>โหลดหน้าเมื่อ {new Date().toLocaleString('th-TH',{timeZone:'Asia/Bangkok',dateStyle:'medium',timeStyle:'short'})} น.</p></div>
           <div className="actions"><a href="/slips">ตรวจสลิป</a><a href="/forecourt">เปิดจอหน้าลาน　↗</a></div>

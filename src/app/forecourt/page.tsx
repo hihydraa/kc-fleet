@@ -1,5 +1,6 @@
 import Practice from '../practice';
 import Nav from '@/components/Nav';
+import SchemaBanner from '@/components/SchemaBanner';
 import { q } from '@/lib/db';
 import { requireUser, canEdit } from '@/lib/auth';
 import { money, STATUS_LABEL, type CreditStatus } from '@/lib/credit';
@@ -22,7 +23,8 @@ export default async function Forecourt({searchParams}: {searchParams: Promise<{
   const me = await requireUser();
   const editable = canEdit(me);
   if ((await searchParams).practice === '1') {
-    return <div className="shell"><Nav active="/forecourt" user={me} /><main><Practice forecourt={true} /></main></div>;
+    return <div className="shell"><Nav active="/forecourt" user={me} /><main>
+        <SchemaBanner /><Practice forecourt={true} /></main></div>;
   }
 
   const [points, live, tags, recent] = await Promise.all([

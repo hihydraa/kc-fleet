@@ -1,4 +1,5 @@
 import Nav from '@/components/Nav';
+import SchemaBanner from '@/components/SchemaBanner';
 import { q } from '@/lib/db';
 import { requireSuperadmin, ROLE_LABEL, type Role } from '@/lib/auth';
 import UserForms from './forms';
@@ -20,6 +21,7 @@ export default async function Users() {
     <div className="shell">
       <Nav active="/users" user={me} />
       <main>
+        <SchemaBanner />
         <h1>ผู้ใช้งาน</h1>
         <p className="lede">
           สิทธิ์มีสามระดับ — <b>ผู้ดูแลสูงสุด</b> จัดการผู้ใช้ได้ด้วย

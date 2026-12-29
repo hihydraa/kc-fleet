@@ -1,4 +1,5 @@
 import Nav from '@/components/Nav';
+import SchemaBanner from '@/components/SchemaBanner';
 import { requireUser, canEdit } from '@/lib/auth';
 import { q } from '@/lib/db';
 import { money, ALLOC_LABEL } from '@/lib/credit';
@@ -30,6 +31,7 @@ export default async function Companies({
     <div className="shell">
       <Nav active="/companies" user={me} />
       <main>
+        <SchemaBanner />
         <h1>บริษัทลูกค้า</h1>
         <p className="lede">
           <b>รหัส Vansale</b> คือสิ่งเดียวที่เชื่อมฐานข้อมูลนี้เข้ากับยอดหนี้จริง

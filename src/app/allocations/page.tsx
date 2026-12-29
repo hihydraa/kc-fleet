@@ -1,4 +1,5 @@
 import Nav from '@/components/Nav';
+import SchemaBanner from '@/components/SchemaBanner';
 import { q } from '@/lib/db';
 import { requireUser, canEdit } from '@/lib/auth';
 import { money, ALLOC_LABEL } from '@/lib/credit';
@@ -53,6 +54,7 @@ export default async function Allocations({
     <div className="shell">
       <Nav active="/allocations" user={me} />
       <main>
+        <SchemaBanner />
         <h1>ตัดรับชำระ</h1>
         <p className="lede">
           ทุกแถวคือ <b>ข้อเสนอ</b> ว่าสลิปใบนี้ควรล้างบิลใบไหนบ้าง ยังไม่มีอะไรถูกเขียนเข้า Vansale

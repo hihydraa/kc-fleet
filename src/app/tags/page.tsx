@@ -1,4 +1,5 @@
 import Nav from '@/components/Nav';
+import SchemaBanner from '@/components/SchemaBanner';
 import { requireUser, canEdit } from '@/lib/auth';
 import { q } from '@/lib/db';
 import { bindTag, unbindTag, nextEpc } from './actions';
@@ -36,6 +37,7 @@ export default async function Tags() {
     <div className="shell">
       <Nav active="/tags" user={me} />
       <main>
+        <SchemaBanner />
         <h1>ออกแท็ก RFID</h1>
         <p className="lede">
           ทำที่ออฟฟิศ ไม่ใช่หน้าลาน ลำดับคือ วางแท็กบนเครื่องเขียนตั้งโต๊ะ อ่าน TID ขึ้นมา

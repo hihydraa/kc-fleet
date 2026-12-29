@@ -1,5 +1,6 @@
 import Practice from '../practice';
 import Nav from '@/components/Nav';
+import SchemaBanner from '@/components/SchemaBanner';
 import { q } from '@/lib/db';
 import { requireUser, canEdit } from '@/lib/auth';
 import { money } from '@/lib/credit';
@@ -20,7 +21,8 @@ export default async function Slips({searchParams}: {searchParams: Promise<{prac
   const me = await requireUser();
   const editable = canEdit(me);
   if ((await searchParams).practice === '1') {
-    return <div className="shell"><Nav active="/slips" user={me} /><main><Practice forecourt={false} /></main></div>;
+    return <div className="shell"><Nav active="/slips" user={me} /><main>
+        <SchemaBanner /><Practice forecourt={false} /></main></div>;
   }
 
   const [rows, companies, dummy] = await Promise.all([

@@ -1,4 +1,5 @@
 import Nav from '@/components/Nav';
+import SchemaBanner from '@/components/SchemaBanner';
 import { requireUser } from '@/lib/auth';
 import { q } from '@/lib/db';
 import { expressTodo, expressDone, draftLines } from '@/lib/express';
@@ -31,6 +32,7 @@ export default async function ExpressPage() {
     <div className="shell">
       <Nav active="/express" user={me} />
       <main>
+        <SchemaBanner />
         <h1>ตัดรับชำระใน Express</h1>
         <p className="lede">
           เงินเข้าและตรวจสลิปผ่านแล้ว วงเงินของลูกค้าถูกคืนให้ทันที

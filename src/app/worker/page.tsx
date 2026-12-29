@@ -1,4 +1,5 @@
 import Nav from '@/components/Nav';
+import SchemaBanner from '@/components/SchemaBanner';
 import { requireUser } from '@/lib/auth';
 import { q } from '@/lib/db';
 import { workerSettings, settingRow } from '@/lib/settings';
@@ -50,6 +51,7 @@ export default async function WorkerPage() {
     <div className="shell">
       <Nav active="/worker" user={me} />
       <main>
+        <SchemaBanner />
         <h1>บอท Vansale</h1>
         <p className="lede">
           ตัวดึงบิลและวงเงินเข้ามา และคีย์ใบรับชำระกลับออกไป รันบนเครื่องแยกต่างหาก

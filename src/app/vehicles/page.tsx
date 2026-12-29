@@ -1,4 +1,5 @@
 import Nav from '@/components/Nav';
+import SchemaBanner from '@/components/SchemaBanner';
 import { requireUser, canEdit } from '@/lib/auth';
 import { q } from '@/lib/db';
 import { createVehicle, bulkAddVehicles, setVehicleStatus } from './actions';
@@ -40,6 +41,7 @@ export default async function Vehicles({
     <div className="shell">
       <Nav active="/vehicles" user={me} />
       <main>
+        <SchemaBanner />
         <h1>ทะเบียนรถ</h1>
         <p className="lede">
           รถทุกคันที่จะเข้ามาเติมต้องอยู่ในนี้ก่อน ทะเบียนคือสิ่งที่พนักงานใช้ตาเทียบกับรถตรงหน้า

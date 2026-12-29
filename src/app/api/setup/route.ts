@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
-import { exec, q1 } from '@/lib/db';
+import { q, exec, q1 } from '@/lib/db';
 import { hashPassword, passwordProblem, hasAnyUser } from '@/lib/auth';
 
 export const dynamic = 'force-dynamic';
@@ -44,7 +44,7 @@ export async function POST(req: Request) {
   }
 
   const steps: { file: string; ok: boolean; error?: string }[] = [];
-  const files = ['001_schema.sql', '003_auth.sql', '004_invoices.sql', '005_payments.sql', '007_allocations.sql', '008_fix_available.sql', '009_forecourt.sql', '011_portal.sql', '013_payment_intents.sql', '014_worker.sql', '015_express.sql',
+  const files = ['001_schema.sql', '003_auth.sql', '004_invoices.sql', '005_payments.sql', '007_allocations.sql', '008_fix_available.sql', '009_forecourt.sql', '011_portal.sql', '013_payment_intents.sql', '014_worker.sql', '015_express.sql', '016_migrations.sql',
                  '010_seed_pumps.sql',
                  ...(seed ? ['002_seed.sql', '006_seed_banks.sql', '012_seed_esan.sql'] : [])];
 
@@ -52,11 +52,24 @@ export async function POST(req: Request) {
     try {
       const sql = await readFile(path.join(process.cwd(), 'db', file), 'utf8');
       await exec(sql);
+      // Recorded only after the file actually ran, so a half-applied
+      // migration can never be mistaken for a finished one.
+      await q(
+        `insert into schema_migrations (file, applied_by) values ($1, 'setup')
+         on conflict (file) do update set applied_at = now()`,
+        [file]
+      ).catch(() => {/* the table itself may not exist yet on a first install */});
       steps.push({ file, ok: true });
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err);
       // Re-running setup is harmless and common; say so rather than alarming.
       const already = /already exists/i.test(message);
+      if (already) {
+        await q(
+          `insert into schema_migrations (file, applied_by) values ($1, 'setup')
+           on conflict (file) do nothing`, [file]
+        ).catch(() => {});
+      }
       steps.push({ file, ok: already, error: already ? 'มีอยู่แล้ว ข้ามไป' : message });
       if (!already) break;
     }

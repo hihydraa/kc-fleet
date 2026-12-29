@@ -1,4 +1,5 @@
 import Nav from '@/components/Nav';
+import SchemaBanner from '@/components/SchemaBanner';
 import { requireUser, canEdit } from '@/lib/auth';
 import { q } from '@/lib/db';
 import { money, freshness, STATUS_LABEL, type CreditStatus } from '@/lib/credit';
@@ -27,6 +28,7 @@ export default async function Credit() {
     <div className="shell">
       <Nav active="/credit" user={me} />
       <main>
+        <SchemaBanner />
         <h1>ซิงก์วงเงินจาก Vansale</h1>
         <p className="lede">
           วงเงินและยอดหนี้ตัวจริงอยู่ใน Vansale ที่นี่เก็บแค่สำเนาพร้อมเวลาที่ดึงมา

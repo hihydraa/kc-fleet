@@ -1,4 +1,5 @@
 import Nav from '@/components/Nav';
+import SchemaBanner from '@/components/SchemaBanner';
 import { q } from '@/lib/db';
 import { requireUser, canEdit } from '@/lib/auth';
 import { money, freshness } from '@/lib/credit';
@@ -57,6 +58,7 @@ export default async function Invoices({
     <div className="shell">
       <Nav active="/invoices" user={me} />
       <main>
+        <SchemaBanner />
         <h1>บิลจาก Vansale</h1>
         <p className="lede">
           สำเนาบิลขายเชื่อจากรายงาน <b>สถานะ ขายเชื่อ</b> ของ Vansale ตัวจริงอยู่ที่ Vansale เสมอ
