@@ -153,8 +153,20 @@ export function parseInvoiceExport(raw: string): ParseResult {
     const c = splitRow(line);
     const document_no = (at(c, 'document_no') ?? '').trim();
     const customer_code = (at(c, 'customer_code') ?? '').trim();
-    // A total row at the bottom of an export has no document number.
     if (!document_no || !customer_code) { skipped++; continue; }
+
+    // The total row at the bottom of the export. It was assumed to be
+    // recognisable by having no document number, which was wrong: Vansale
+    // merges its cells, so once the file is flattened the figures slide left
+    // and land under เลขที่เอกสาร. It then imported as a bill numbered
+    // "317,364.16". Caught by importing a real export rather than one I had
+    // written myself.
+    const firstCell = c.find((x) => x.trim().length > 0)?.trim() ?? '';
+    if (/^(รวม|ยอดรวม|สรุป|total|grand\s*total)/i.test(firstCell)) { skipped++; continue; }
+
+    // A document number never contains a thousands separator or a decimal
+    // point; a money figure that has slid into this column always does.
+    if (/[,.]/.test(document_no)) { skipped++; continue; }
 
     const amount = toNum(at(c, 'amount'));
     const paid = toNum(at(c, 'paid'));

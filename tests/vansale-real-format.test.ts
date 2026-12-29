@@ -22,6 +22,13 @@ const ROWS = [
   '\t12\tA9 : V9 สายมิเตอร์ 69\t28/12/2026 07:24:25\tSIA9261200062\tST57307\tมิ่งมงคลพาณิชย์\tยางตลาด\t27,308.00\t0.00\t27,308.00\tเงินเชื่อ\tค้างชำระ\t0\t1',
   '\t5\tA5 : หน้าปั๊มมุกดาหาร\t27/12/2026 12:19:01\tSIA5261200016\t690003\tนางสาวสุจิตรา จำปาแดง(พนักงานแม่บ้าน)KCG\tมุกดาหาร\t100.00\t0.00\t100.00\t1กธ2788\tค้างชำระ\t0\t2',
 ];
+
+// ParseResult แยกสองฝั่งด้วย ok แต่ TypeScript ไม่ narrow ให้ในนิพจน์เงื่อนไข
+// จึงใช้ `in` ซึ่ง narrow ได้แน่นอน
+type PR = ReturnType<typeof parseInvoiceExport>;
+const rowsOf = (r: PR) => ('rows' in r ? r.rows : null);
+const skippedOf = (r: PR) => ('skipped' in r ? r.skipped : -1);
+
 let pass = 0, fail = 0;
 const is = (n: string, got: unknown, want: unknown) => {
   if (JSON.stringify(got) === JSON.stringify(want)) pass++;
@@ -60,5 +67,34 @@ const noHash = parseInvoiceExport(
 is('ไฟล์ที่ไม่มีคอลัมน์ # ก็อ่านได้', noHash.ok && noHash.rows.length === 4, true);
 if (noHash.ok) is('  และค่ายังตรง', noHash.rows[0].outstanding, 23232);
 
-console.log(`\nรูปแบบไฟล์จริง: ${pass} ผ่าน, ${fail} ไม่ผ่าน`);
+
+// ---------------------------------------------------------------------------
+// แถวรวมท้ายตาราง
+//
+// เดิมคิดว่าแถวรวมดูออกเพราะไม่มีเลขที่เอกสาร ซึ่งผิด — Vansale รวมเซลล์ไว้
+// พอไฟล์ถูกแบนออกมา ตัวเลขจะเลื่อนไปซ้ายแล้วไปตกใต้คอลัมน์เลขที่เอกสาร
+// ผลคือมันถูกนำเข้าเป็นบิลที่มีเลขว่า "317,364.16" เจอตอนเอา export จริงมาลอง
+// ---------------------------------------------------------------------------
+{
+  const withTotal = [
+    HEADER,
+    '\t1\tA1 : V1 สาย มิเตอร์ 65\t01/12/2026 11:09:44\tSIA1261200001\tST51132\tปั้มฉลองบริการ ST51132\tยางตลาด\t20,314.10\t20,314.10\t0.00\t\tชำระแล้ว\t0\t-',
+    'รวมทั้งหมด\t\t\t\t317,364.16\t317,364.16\t0.00',
+  ].join('\n');
+  const t = parseInvoiceExport(withTotal);
+  is('แถวรวมที่ตัวเลขเลื่อนมาตกใต้เลขที่เอกสาร ถูกข้าม', rowsOf(t)?.length ?? -1, 1);
+  is('  และนับว่าข้ามไว้', skippedOf(t) >= 1, true);
+  is('  บิลจริงยังเข้าปกติ', rowsOf(t)?.[0].document_no, 'SIA1261200001');
+
+  // แบบที่ตัวเลขไปตกคอลัมน์ถูกต้อง (ไม่มีเลขที่เอกสาร) ก็ยังต้องข้ามเหมือนเดิม
+  const aligned = [HEADER, 'รวมทั้งหมด\t\t\t\t\t\t\t\t317,364.16\t317,364.16\t0.00'].join('\n');
+  const a = parseInvoiceExport(aligned);
+  is('แถวรวมแบบคอลัมน์ตรง ก็ยังถูกข้าม', rowsOf(a)?.length ?? -1, 0);
+
+  // เลขที่เอกสารจริงไม่มีจุดหรือจุลภาคอยู่แล้ว จึงไม่โดนกฎนี้เล่นงาน
+  const normal = parseInvoiceExport([HEADER, ...ROWS].join('\n'));
+  is('บิลปกติไม่ถูกข้ามโดยผิดพลาด', rowsOf(normal)?.length ?? -1, 4);
+}
+
+console.log(`\nรูปแบบไฟล์จริงจาก Vansale: ${pass} ผ่าน, ${fail} ไม่ผ่าน`);
 process.exit(fail ? 1 : 0);
