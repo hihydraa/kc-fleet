@@ -10,7 +10,6 @@
  * written, and this does not pretend otherwise.
  */
 import { makeVansale } from '../src/adapters/vansale.js';
-import captured from '../vansale-request.json';
 
 async function pullOnce(env, reason) {
   const branches = (env.VANSALE_BRANCHES ?? env.VANSALE_BRANCH ?? '')
@@ -21,11 +20,15 @@ async function pullOnce(env, reason) {
     vansale: {
       url: env.VANSALE_URL ?? 'https://kcpetroleum.posvansale.com',
       user: env.VANSALE_USER, pass: env.VANSALE_PASS,
-      lookbackDays: Number(env.VANSALE_LOOKBACK_DAYS ?? 45),
+      lookbackDays: Number(env.VANSALE_LOOKBACK_DAYS ?? 14),
+      companyId: env.VANSALE_COMPANY_ID ?? '16',
     },
   };
 
-  const v = makeVansale(cfg, captured);
+  // One request per day per branch, so the lookback window and the number of
+  // branches together decide whether this stays inside a Worker's subrequest
+  // limit. 14 days across a few branches leaves plenty of room.
+  const v = makeVansale(cfg);
   await v.open();
 
   const results = [];

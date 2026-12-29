@@ -5,8 +5,6 @@ node_modules
 *.tsbuildinfo
 next-env.d.ts
 
-# คำขอที่จับจาก Vansale — ชื่อช่องของระบบจริง เก็บไว้ในเครื่องที่รันเท่านั้น
-worker/vansale-request.json
 
 # ผลคอมไพล์ของเทสต์
 .test-build/

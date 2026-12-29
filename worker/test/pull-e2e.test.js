@@ -1,16 +1,12 @@
 /**
- * The whole pull, end to end: stand-in Vansale → HTTP adapter → the real
- * server → the real database.
+ * The whole pull, end to end: stand-in Vansale → adapter → the real server →
+ * the real database.
  *
- * The earlier tests each proved one link. This one proves they join up, and
- * in particular that a downloaded export - markup, not a spreadsheet - comes
- * out of the far end as bills with the right figures against the right
- * companies, with the total row left out.
+ * The earlier suites each prove one link. This proves they join up, and that
+ * the money check catches the one thing the source could not settle.
  */
-import { writeFileSync, rmSync } from 'node:fs';
 import { execSync } from 'node:child_process';
 import { startFakeVansale, BILLS } from './fake-vansale.js';
-import { build } from '../tools/from-curl.js';
 import { makeVansale } from '../src/adapters/vansale.js';
 
 let pass = 0, fail = 0;
@@ -23,81 +19,83 @@ const sql = (text) => execSync(
   `su -l pgtest -c "psql -h /tmp/pgrun -U postgres -d bot -At -c \\"${text.replace(/"/g, '\\\\"')}\\""`,
   { encoding: 'utf8' }).trim();
 
-const CONFIG = new URL('../vansale-request.json', import.meta.url);
-const fake = await startFakeVansale();
-writeFileSync(CONFIG, JSON.stringify(build(fake.capture()).config, null, 2));
+const B = process.env.FLEET_BASE_URL, KEY = process.env.FLEET_API_KEY;
+const send = async (text) => {
+  const res = await fetch(B + '/api/vansale/invoices', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', 'x-fleet-key': KEY },
+    body: JSON.stringify({ csv: text, source: 'worker:e2e' }),
+  });
+  return res.json();
+};
+
+const cfg = (fake) => ({
+  vansale: { url: fake.base, user: 'bot', pass: 'right-pass', branch: 'A1', lookbackDays: 14, companyId: '16' },
+});
 
 sql(`delete from vansale_invoices where document_no like 'SIA12612000%'`);
 
-const cfg = {
-  base: process.env.FLEET_BASE_URL,
-  key: process.env.FLEET_API_KEY,
-  vansale: { url: fake.base, user: 'bot', pass: 'right-pass', branch: 'A1', lookbackDays: 45 },
-};
-
-console.log('ดึงจริงผ่าน adapter → เซิร์ฟเวอร์ → ฐานข้อมูล');
-const v = makeVansale(cfg);
+console.log('ดึงจริง: adapter → เซิร์ฟเวอร์ → ฐานข้อมูล');
+const fake = await startFakeVansale();
+const v = makeVansale(cfg(fake));
 await v.open();
-const got = await v.exportInvoices({ branch: 'A1', from: '2026-12-01', to: '2026-12-15' });
+const got = await v.exportInvoices({ branch: 'A1', from: '2026-12-01', to: '2026-12-08' });
+const body = await send(got.text);
 
-is('ไฟล์ที่ได้เป็น HTML ไม่ใช่สเปรดชีตจริง', got.text.trimStart().startsWith('<html'), true);
-is('Vansale ติด content type ของ Excel มาให้', got.contentType.includes('ms-excel'), true);
-is('ค้นหาก่อนโหลดไฟล์ ไม่ใช่โหลดเฉย ๆ', fake.lastSearch()?.from, '2026-12-01');
-is('ส่งประเภทเอกสารครบทั้งสองแบบ', fake.lastSearch()?.doctypes, '1,2');
-
-const res = await fetch(cfg.base + '/api/vansale/invoices', {
-  method: 'POST',
-  headers: { 'content-type': 'application/json', 'x-fleet-key': cfg.key },
-  body: JSON.stringify({ csv: got.text, source: 'worker:e2e' }),
-});
-const body = await res.json();
-
-is('เซิร์ฟเวอร์รับไฟล์ HTML ได้', body.ok, true);
-is('นำเข้าครบทุกบิล ไม่นับแถวรวม', body.saved, BILLS.length);
+is('เซิร์ฟเวอร์รับข้อมูลได้', body.ok, true);
+is('นำเข้าครบทุกบิล', body.saved, BILLS.length);
 is('รหัสลูกค้าที่ไม่รู้จัก ถูกรายงานกลับ ไม่ทิ้งเงียบ', body.unknownCodes, ['ST99999']);
+is('บิลอยู่ในฐานข้อมูลจริง',
+  Number(sql(`select count(*) from vansale_invoices where document_no like 'SIA12612000%'`)), BILLS.length);
 
-const n = sql(`select count(*) from vansale_invoices where document_no like 'SIA12612000%'`);
-is('บิลอยู่ในฐานข้อมูลจริง', Number(n), BILLS.length);
+is('บิลค้างชำระเต็มจำนวน อ่านถูก',
+  sql(`select amount||'|'||paid||'|'||outstanding||'|'||doc_date||'|'||credit_term_days||'|'||overdue_days
+       from vansale_invoices where document_no='SIA1261200001'`),
+  '20314.10|0.00|20314.10|2026-12-01|30|2');
+is('บิลที่ชำระแล้ว ยอดค้างเป็นศูนย์ ไม่ใช่เต็มจำนวน',
+  sql(`select outstanding from vansale_invoices where document_no='SIA1261200002'`), '0.00');
+is('บิลจ่ายบางส่วน แยกยอดจ่ายกับยอดค้างถูก',
+  sql(`select amount||'|'||paid||'|'||outstanding from vansale_invoices where document_no='SIA1261200003'`),
+  '1500.00|500.00|1000.00');
+is('เกินกำหนดที่เขียนว่า "-" เก็บเป็นศูนย์ ไม่ใช่พัง',
+  sql(`select overdue_days from vansale_invoices where document_no='SIA1261200002'`), '0');
+is('บิลผูกกับบริษัทผ่านรหัสลูกค้า',
+  Number(sql(`select count(*) from vansale_invoices i join fleet_companies c
+              on c.vansale_customer_code = i.customer_code
+              where i.document_no in ('SIA1261200001','SIA1261200002')`)), 2);
 
-const row = sql(`select amount||'|'||paid||'|'||outstanding||'|'||doc_date||'|'||credit_term_days
-                 from vansale_invoices where document_no='SIA1261200001'`);
-is('ยอดและวันที่ของบิลค้างชำระถูกต้อง', row, '20314.10|0.00|20314.10|2026-12-01|30');
+console.log('\nดึงซ้ำ: อัปเดตทับ ไม่สร้างใหม่');
+await send((await v.exportInvoices({ branch: 'A1', from: '2026-12-01', to: '2026-12-08' })).text);
+is('จำนวนบิลเท่าเดิม',
+  Number(sql(`select count(*) from vansale_invoices where document_no like 'SIA12612000%'`)), BILLS.length);
 
-const settled = sql(`select outstanding from vansale_invoices where document_no='SIA1261200002'`);
-is('บิลที่ชำระแล้ว ยอดค้างเป็นศูนย์ ไม่ใช่เต็มจำนวน', settled, '0.00');
+console.log('\nคอลัมน์เงินสลับกัน: ด่านที่ตั้งไว้เพราะหน้าเว็บไม่ได้บอกว่าอันไหนคืออันไหน');
+{
+  const before = sql(`select amount||'|'||paid||'|'||outstanding from vansale_invoices where document_no='SIA1261200003'`);
+  const swapped = await startFakeVansale({ swapMoney: true });
+  const sv = makeVansale(cfg(swapped));
+  await sv.open();
+  const bad = await sv.exportInvoices({ branch: 'A1', from: '2026-12-01', to: '2026-12-08' });
+  const res = await send(bad.text);
 
-const total = sql(`select count(*) from vansale_invoices where document_no !~ '^SIA'`);
-is('แถวรวมท้ายตารางไม่หลุดเข้ามาเป็นบิล', Number(total), 0);
-
-// บิลผูกกับบริษัทผ่านรหัสลูกค้า ไม่ใช่ foreign key จึงเช็คว่ารหัสที่เก็บไว้
-// ตรงกับบริษัทจริง และบิลของรหัสแปลกยังอยู่ให้เห็น ไม่ถูกยัดให้บริษัทใดบริษัทหนึ่ง
-const linked = sql(`select count(*) from vansale_invoices i
-                    join fleet_companies c on c.vansale_customer_code = i.customer_code
-                    where i.document_no in ('SIA1261200001','SIA1261200002')`);
-is('บิลผูกกับบริษัทถูกต้องผ่านรหัสลูกค้า', Number(linked), 2);
-const stranger = sql(`select i.customer_code||'|'||(select count(*) from fleet_companies c
-                        where c.vansale_customer_code = i.customer_code)
-                      from vansale_invoices i where i.document_no='SIA1261200003'`);
-is('บิลของรหัสที่ไม่รู้จัก เก็บรหัสเดิมไว้ ไม่ถูกยัดให้บริษัทอื่น', stranger, 'ST99999|0');
-
-console.log('\nดึงซ้ำรอบสอง: ต้องอัปเดตทับ ไม่ใช่สร้างใหม่');
-const again = await v.exportInvoices({ branch: 'A1', from: '2026-12-01', to: '2026-12-15' });
-await fetch(cfg.base + '/api/vansale/invoices', {
-  method: 'POST', headers: { 'content-type': 'application/json', 'x-fleet-key': cfg.key },
-  body: JSON.stringify({ csv: again.text, source: 'worker:e2e' }),
-});
-is('จำนวนบิลเท่าเดิม', Number(sql(`select count(*) from vansale_invoices where document_no like 'SIA12612000%'`)), BILLS.length);
-
-console.log('\nเซสชันหมดอายุกลางทาง');
-fake.expireAll();
-try {
-  await v.exportInvoices({ branch: 'A1', from: '2026-12-01', to: '2026-12-15' });
-  fail++; console.log('  FAIL ไม่ฟ้องว่าเซสชันหมดอายุ');
-} catch (e) {
-  is('ฟ้องว่าเซสชันหมดอายุ แทนที่จะส่งหน้า login เข้าไปเป็นข้อมูล', e.message.includes('หมดอายุ'), true);
+  is('ถูกปฏิเสธ ไม่ใช่รับเข้ามาเงียบ ๆ', res.ok, false);
+  is('  บอกสาเหตุว่าคอลัมน์เงินสลับ', String(res.error ?? '').includes('สลับ'), true);
+  is('  ตัวเลขในฐานข้อมูลไม่ถูกแตะต้อง',
+    sql(`select amount||'|'||paid||'|'||outstanding from vansale_invoices where document_no='SIA1261200003'`), before);
+  swapped.stop();
 }
 
-rmSync(CONFIG, { force: true });
+console.log('\nเซสชันหมดอายุกลางทาง');
+{
+  fake.expireAll();
+  try {
+    await v.exportInvoices({ branch: 'A1', from: '2026-12-01', to: '2026-12-01' });
+    fail++; console.log('  FAIL ไม่ฟ้องว่าเซสชันหมดอายุ');
+  } catch (e) {
+    is('ฟ้องว่าหมดอายุ แทนที่จะส่งหน้า login เข้าไปเป็นข้อมูล', e.message.includes('หมดอายุ'), true);
+  }
+}
+
 fake.stop();
 console.log(`\nดึงจาก Vansale ครบวงจร: ${pass} ผ่าน, ${fail} ไม่ผ่าน`);
 process.exit(fail ? 1 : 0);

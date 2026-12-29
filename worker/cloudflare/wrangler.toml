@@ -12,7 +12,8 @@ crons = ["20 * * * *"]
 [vars]
 VANSALE_URL = "https://kcpetroleum.posvansale.com"
 VANSALE_BRANCHES = "A1"
-VANSALE_LOOKBACK_DAYS = "45"
+VANSALE_LOOKBACK_DAYS = "14"
+VANSALE_COMPANY_ID = "16"
 FLEET_BASE_URL = "https://kc-fleet.vercel.app"
 
 # ความลับไม่อยู่ในไฟล์นี้ ตั้งด้วยคำสั่ง:

@@ -15,7 +15,10 @@ export const cfg = {
     user:     process.env.VANSALE_USER || '',
     pass:     process.env.VANSALE_PASS || '',
     branch:   process.env.VANSALE_BRANCH || '',          // รหัสสาขา เช่น A1
-    lookbackDays: Number(process.env.VANSALE_LOOKBACK_DAYS || 45),
+    lookbackDays: Number(process.env.VANSALE_LOOKBACK_DAYS || 14),
+    // Vansale asks which company's branches to list; the report page carries
+    // this value, so it is a setting rather than a number written into code.
+    companyId: process.env.VANSALE_COMPANY_ID || '16',
   },
   adapter:   process.env.WORKER_ADAPTER || 'vansale',   // 'mock' in tests
   pullEvery: Number(process.env.PULL_MINUTES || 60),

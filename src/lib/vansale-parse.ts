@@ -177,7 +177,36 @@ export function mapHeader(header: string[]): Partial<Record<Field, number>> {
 
 export type ParseResult =
   | { ok: false; error: string; header: string[] }
-  | { ok: true; rows: InvoiceRow[]; skipped: number; header: string[] };
+  | { ok: true; rows: InvoiceRow[]; skipped: number; header: string[]; inconsistent: number };
+
+/**
+ * มูลค่า should equal ยอดชำระ + ยอดค้างชำระ.
+ *
+ * This exists because of a question the source could not answer. Vansale's
+ * JSON calls the three money fields total, amount and balance. balance is
+ * plainly the outstanding one, but which of total and amount is the invoice
+ * value and which is the sum paid cannot be told apart from a bill that has
+ * been paid in full - and every bill in the sample was. Rather than guess, the
+ * natural reading is used and this checks it against arithmetic, on every
+ * import, from either route.
+ *
+ * A swap is not a subtle error in its consequences: it would make a part-paid
+ * bill look like a bill for the amount already received. It is subtle in its
+ * appearance, which is why it is worth arithmetic rather than a careful look.
+ */
+function moneyFit(rows: InvoiceRow[]): { normal: number; swapped: number; off: number } {
+  let normal = 0, swapped = 0, off = 0;
+  for (const r of rows) {
+    // Full payment satisfies both readings, so it says nothing either way.
+    if (r.outstanding === 0) continue;
+    const asRead = Math.abs(r.amount - (r.paid + r.outstanding)) <= 0.01;
+    const asSwapped = Math.abs(r.paid - (r.amount + r.outstanding)) <= 0.01;
+    if (asRead) normal++;
+    else if (asSwapped) swapped++;
+    else off++;
+  }
+  return { normal, swapped, off };
+}
 
 export function parseInvoiceExport(input: string): ParseResult {
   // A downloaded export is markup; a pasted table is text. Both land here.
@@ -258,5 +287,16 @@ export function parseInvoiceExport(input: string): ParseResult {
       doc_note: (at(c, 'doc_note') ?? '').trim() || null,
     });
   }
-  return { ok: true, rows, skipped, header };
+  const fit = moneyFit(rows);
+  if (fit.swapped > fit.normal && fit.swapped > 0) {
+    return {
+      ok: false,
+      header,
+      error:
+        `คอลัมน์เงินสลับกัน: มี ${fit.swapped} บิลที่ "ยอดชำระ" เท่ากับ มูลค่า + ยอดค้างชำระ ` +
+        'ซึ่งเป็นไปไม่ได้ ระบบหยุดนำเข้าเพื่อไม่ให้ตัวเลขผิดเข้าฐานข้อมูล',
+    };
+  }
+
+  return { ok: true, rows, skipped, header, inconsistent: fit.off };
 }
