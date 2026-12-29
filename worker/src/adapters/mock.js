@@ -10,12 +10,21 @@ export function makeMock(opts = {}) {
     name: 'mock',
     async open() {},
     async close() {},
+    // Same shape as the real adapter, so the loop cannot be written against a
+    // convenience the real one does not offer.
     async exportInvoices() {
-      return 'เลขที่เอกสาร,วันที่เอกสาร,รหัสลูกค้า,ชื่อลูกค้า,มูลค่า,ยอดชำระ,ยอดค้างชำระ\n' +
-             'SIAMOCK-01,27/11/2569,ST51315,หจก. อีสานรวมใจขนส่ง,5000.00,0.00,5000.00\n';
+      return {
+        text: 'เลขที่เอกสาร,วันที่เอกสาร,รหัสลูกค้า,ชื่อลูกค้า,มูลค่า,ยอดชำระ,ยอดค้างชำระ\n' +
+              'SIAMOCK-01,27/11/2569,ST51315,หจก. อีสานรวมใจขนส่ง,5000.00,0.00,5000.00\n',
+        contentType: 'text/csv',
+        pulled: { branch: 'MOCK', from: '2026-11-01', to: '2026-11-30' },
+      };
     },
     async exportCredit() {
-      return 'รหัสลูกค้า,ชื่อลูกค้า,วงเงิน,วงเงินคงเหลือ\nST51315,หจก. อีสานรวมใจขนส่ง,100000.00,-3250.00\n';
+      return {
+        text: 'รหัสลูกค้า,ชื่อลูกค้า,วงเงิน,วงเงินคงเหลือ\nST51315,หจก. อีสานรวมใจขนส่ง,100000.00,-3250.00\n',
+        contentType: 'text/csv',
+      };
     },
     /** Fills the receipt form and stops short of saving. */
     async prepareReceipt(job) {

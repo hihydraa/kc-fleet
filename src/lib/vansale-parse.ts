@@ -48,6 +48,68 @@ const HINTS: { field: Field; any: string[] }[] = [
   { field: 'doc_note',         any: ['หมายเหตุ', 'note', 'remark'] },
 ];
 
+/**
+ * Vansale's "ส่งออกข้อมูล" does not produce a real spreadsheet. Like a lot of
+ * PHP reporting, it sends an HTML table with a spreadsheet's content type, so
+ * Excel opens it and a text editor shows markup. Pasting the on-screen table
+ * gives tab-separated text; downloading the same report gives markup. Both
+ * have to arrive here and come out the same.
+ *
+ * colspan is expanded rather than collapsed, which puts the total row's
+ * figures under the columns they were drawn beneath and leaves the document
+ * number blank - exactly the shape the total-row guard was written for.
+ */
+const ENTITIES: Record<string, string> = {
+  amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ', '#39': "'", '#160': ' ',
+};
+
+function decodeEntities(text: string): string {
+  return text.replace(/&(#x[0-9a-f]+|#\d+|[a-z]+);/gi, (whole, name: string) => {
+    const key = name.toLowerCase();
+    if (ENTITIES[key] !== undefined) return ENTITIES[key];
+    if (key.startsWith('#x')) return String.fromCodePoint(parseInt(key.slice(2), 16));
+    if (key.startsWith('#')) return String.fromCodePoint(parseInt(key.slice(1), 10));
+    return whole;
+  });
+}
+
+export function looksLikeHtml(raw: string): boolean {
+  const head = raw.slice(0, 4000).toLowerCase();
+  return head.includes('<table') || head.includes('<!doctype html') || head.includes('<html');
+}
+
+/** Flattens the richest table in an HTML document to tab-separated lines. */
+export function flattenHtmlTable(raw: string): string {
+  const withoutNoise = raw
+    .replace(/<(script|style)\b[^>]*>[\s\S]*?<\/\1>/gi, '')
+    .replace(/<br\s*\/?>/gi, ' ');
+
+  const tables = withoutNoise.match(/<table\b[\s\S]*?<\/table>/gi) ?? [];
+  let best: string[] = [];
+
+  for (const table of tables) {
+    const lines: string[] = [];
+    for (const rowMatch of table.match(/<tr\b[\s\S]*?<\/tr>/gi) ?? []) {
+      const cells: string[] = [];
+      const cellRe = /<(td|th)\b([^>]*)>([\s\S]*?)<\/\1>/gi;
+      let cell: RegExpExecArray | null;
+      while ((cell = cellRe.exec(rowMatch)) !== null) {
+        const span = Number(/colspan\s*=\s*["']?(\d+)/i.exec(cell[2])?.[1] ?? 1);
+        const text = decodeEntities(cell[3].replace(/<[^>]*>/g, ' '))
+          .replace(/\s+/g, ' ')
+          .trim();
+        cells.push(text);
+        // The cells this one spans over. Written as empty so later columns
+        // keep their position instead of sliding left.
+        for (let i = 1; i < Math.min(span, 40); i++) cells.push('');
+      }
+      if (cells.some((c) => c.length > 0)) lines.push(cells.join('\t'));
+    }
+    if (lines.length > best.length) best = lines;
+  }
+  return best.join('\n');
+}
+
 export function splitRow(line: string): string[] {
   const delim = line.includes('\t') ? '\t' : ',';
   const out: string[] = [];
@@ -117,10 +179,18 @@ export type ParseResult =
   | { ok: false; error: string; header: string[] }
   | { ok: true; rows: InvoiceRow[]; skipped: number; header: string[] };
 
-export function parseInvoiceExport(raw: string): ParseResult {
+export function parseInvoiceExport(input: string): ParseResult {
+  // A downloaded export is markup; a pasted table is text. Both land here.
+  const raw = looksLikeHtml(input) ? flattenHtmlTable(input) : input;
   const lines = raw.split(/\r?\n/).filter((l) => l.trim().length > 0);
   if (lines.length < 2) {
-    return { ok: false, error: 'ต้องมีอย่างน้อยหัวตารางและข้อมูลหนึ่งแถว', header: [] };
+    return {
+      ok: false,
+      header: [],
+      error: looksLikeHtml(input)
+        ? 'อ่านไฟล์ที่ดาวน์โหลดมาไม่ได้ — เป็น HTML แต่ไม่พบตารางข้อมูลข้างใน'
+        : 'ต้องมีอย่างน้อยหัวตารางและข้อมูลหนึ่งแถว',
+    };
   }
   const header = splitRow(lines[0]);
   const idx = mapHeader(header);

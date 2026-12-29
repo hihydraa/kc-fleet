@@ -31,13 +31,16 @@ export async function tick({ pull } = { pull: false }) {
     if (pull) {
       // Reading is safe in either mode: nothing is written to Vansale.
       try {
-        const csv = await vs.exportInvoices();
-        const r = await api.invoices(csv);
-        log('ดึงบิลแล้ว', JSON.stringify(r).slice(0, 200));
+        const got = await vs.exportInvoices();
+        const r = await api.invoices(got.text);
+        // Saying which branch and window were pulled, because "ดึงบิลแล้ว 0 บิล"
+        // is otherwise impossible to tell apart from pulling the wrong period.
+        const w = got.pulled ? ` [${got.pulled.branch} ${got.pulled.from}..${got.pulled.to}]` : '';
+        log('ดึงบิลแล้ว' + w, JSON.stringify(r).slice(0, 200));
       } catch (e) { log('ดึงบิลไม่สำเร็จ:', e.message); }
       try {
-        const csv = await vs.exportCredit();
-        const r = await api.credit(csv);
+        const got = await vs.exportCredit();
+        const r = await api.credit(got.text);
         log('ดึงวงเงินแล้ว', JSON.stringify(r).slice(0, 200));
       } catch (e) { log('ดึงวงเงินไม่สำเร็จ:', e.message); }
     }

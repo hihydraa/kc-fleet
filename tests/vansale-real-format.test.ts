@@ -12,7 +12,7 @@
  * with brackets in it is exactly the kind of thing that breaks column
  * splitting, and an invented one would not prove it.
  */
-import { parseInvoiceExport } from '../src/lib/vansale-parse';
+import { parseInvoiceExport, looksLikeHtml, flattenHtmlTable } from '../src/lib/vansale-parse';
 
 // หัวตารางและข้อมูลจริงที่อ่านมาจากหน้า รายงานตรวจสอบ > สถานะ ขายเชื่อ ของ KCP
 const HEADER = '#\tลำดับที่\tสาขา\tวันที่\tเลขที่เอกสาร\tรหัสลูกค้า\tชื่อ\tประเภท\tมูลค่า\tยอดชำระ\tยอดค้างชำระ\tหมายเหตุเอกสาร\tสถานะการชำระ\tเครดิตเทอม (วัน)\tเกินกำหนด (วัน)';
@@ -94,6 +94,62 @@ if (noHash.ok) is('  และค่ายังตรง', noHash.rows[0].outst
   // เลขที่เอกสารจริงไม่มีจุดหรือจุลภาคอยู่แล้ว จึงไม่โดนกฎนี้เล่นงาน
   const normal = parseInvoiceExport([HEADER, ...ROWS].join('\n'));
   is('บิลปกติไม่ถูกข้ามโดยผิดพลาด', rowsOf(normal)?.length ?? -1, 4);
+}
+
+// ---------------------------------------------------------------------------
+// ไฟล์ที่ดาวน์โหลดจากปุ่ม "ส่งออกข้อมูล"
+//
+// Vansale ไม่ได้ส่งไฟล์ Excel จริง มันส่ง HTML table ที่ติด content type ของ
+// สเปรดชีตมา Excel จึงเปิดได้ แต่ถ้าเปิดด้วยโปรแกรมแก้ข้อความจะเห็นเป็นแท็ก
+// ทั้งทางที่คนคัดลอกตารางมาวาง และทางที่บอทโหลดไฟล์มา ต้องออกมาเหมือนกัน
+// ---------------------------------------------------------------------------
+{
+  const htmlExport = `<html><head><meta charset="utf-8"></head><body>
+  <table class="table">
+    <thead><tr>
+      <th>#</th><th>&#xE25;&#xE33;&#xE14;&#xE31;&#xE1A;&#xE17;&#xE35;&#xE48;</th><th>สาขา</th><th>วันที่</th><th>เลขที่เอกสาร</th>
+      <th>รหัสลูกค้า</th><th>ชื่อ</th><th>ประเภท</th><th>มูลค่า</th><th>ยอดชำระ</th>
+      <th>ยอดค้างชำระ</th><th>หมายเหตุเอกสาร</th><th>สถานะการชำระ</th>
+      <th>เครดิตเทอม (วัน)</th><th>เกินกำหนด (วัน)</th>
+    </tr></thead>
+    <tbody>
+      <tr><td><span class="ic"></span></td><td>1</td><td>A1 : V1 สาย มิเตอร์ 65</td><td>01/12/2026 11:09:44</td>
+          <td>SIA1261200001</td><td>ST51132</td><td>ปั้มฉลองบริการ&nbsp;ST51132</td><td>ยางตลาด</td>
+          <td>20,314.10</td><td>20,314.10</td><td>0.00</td><td></td><td>ชำระแล้ว</td><td>0</td><td>-</td></tr>
+      <tr><td></td><td>2</td><td>A1 : V1 สาย มิเตอร์ 65</td><td>04/12/2026 16:40:52</td>
+          <td>SIA1261200006</td><td>ST51191</td><td>พรเจริญ&amp;การค้า</td><td>ยางตลาด</td>
+          <td>31,896.00</td><td>0.00</td><td>31,896.00</td><td></td><td>ค้างชำระ</td><td>30</td><td>5</td></tr>
+    </tbody>
+    <tfoot>
+      <tr><td colspan="8">รวมทั้งหมด</td><td>52,210.10</td><td>20,314.10</td><td>31,896.00</td><td colspan="4"></td></tr>
+    </tfoot>
+  </table></body></html>`;
+
+  is('รู้ว่าไฟล์ที่โหลดมาเป็น HTML', looksLikeHtml(htmlExport), true);
+  is('ข้อความที่คนวางเอง ไม่ถูกเข้าใจผิดว่าเป็น HTML', looksLikeHtml([HEADER, ...ROWS].join('\n')), false);
+
+  const h = parseInvoiceExport(htmlExport);
+  is('อ่านไฟล์ที่โหลดมาได้ 2 บิล ไม่นับแถวรวม', rowsOf(h)?.length ?? -1, 2);
+  if (rowsOf(h)) {
+    const [a, b] = rowsOf(h)!;
+    is('  เลขที่เอกสารถูก', a.document_no, 'SIA1261200001');
+    is('  วันที่ถูก', a.doc_date, '2026-12-01');
+    is('  &nbsp; กลายเป็นช่องว่างธรรมดา', a.customer_name, 'ปั้มฉลองบริการ ST51132');
+    is('  &amp; กลายเป็น &', b.customer_name, 'พรเจริญ&การค้า');
+    is('  บิลค้างชำระ อ่านยอดค้างถูก', b.outstanding, 31896);
+    is('  บิลค้างชำระ อ่านยอดที่จ่ายแล้วถูก', b.paid, 0);
+    is('  เครดิตเทอมถูก', b.credit_term_days, 30);
+    is('  เกินกำหนดถูก', b.overdue_days, 5);
+  }
+
+  // colspan ถูกขยายออก ไม่ยุบ ตัวเลขจึงอยู่ใต้คอลัมน์เดิม และเลขที่เอกสารว่าง
+  const flat = flattenHtmlTable(htmlExport).split('\n');
+  is('แถวรวมมีจำนวนช่องเท่าหัวตาราง', flat[flat.length - 1].split('\t').length, flat[0].split('\t').length);
+  is('ช่องเลขที่เอกสารของแถวรวมว่าง', flat[flat.length - 1].split('\t')[4], '');
+
+  // ไฟล์ HTML ที่ไม่มีตาราง ต้องบอกให้รู้เรื่อง ไม่ใช่ error งง ๆ
+  const noTable = parseInvoiceExport('<html><body><h1>ไม่มีสิทธิ์เข้าถึง</h1></body></html>');
+  is('ไฟล์ HTML ที่ไม่มีตาราง ฟ้องให้เข้าใจ', !noTable.ok && noTable.error.includes('ไม่พบตาราง'), true);
 }
 
 console.log(`\nรูปแบบไฟล์จริงจาก Vansale: ${pass} ผ่าน, ${fail} ไม่ผ่าน`);

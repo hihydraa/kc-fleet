@@ -14,6 +14,8 @@ export const cfg = {
     url:      process.env.VANSALE_URL  || 'https://kcpetroleum.posvansale.com',
     user:     process.env.VANSALE_USER || '',
     pass:     process.env.VANSALE_PASS || '',
+    branch:   process.env.VANSALE_BRANCH || '',          // รหัสสาขา เช่น A1
+    lookbackDays: Number(process.env.VANSALE_LOOKBACK_DAYS || 45),
   },
   adapter:   process.env.WORKER_ADAPTER || 'vansale',   // 'mock' in tests
   pullEvery: Number(process.env.PULL_MINUTES || 60),

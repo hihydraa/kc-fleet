@@ -27,7 +27,23 @@ const sql = async (text) => {
 const setMode = (m) => sql(`update system_settings set value='${m}' where key='worker_mode'`);
 const setOn = (v) => sql(`update system_settings set value='${v}' where key='worker_enabled'`);
 
+/**
+ * Builds the situation the loop is about, instead of hoping the database
+ * already contains one. This test used to pass only on a machine where earlier
+ * work had left a queued receipt behind, and failed on a fresh database - so
+ * it was reporting the state of the machine, not of the code.
+ */
+async function seed() {
+  const { execSync } = await import('node:child_process');
+  const file = new URL('./seed.sql', import.meta.url).pathname;
+  execSync(`su -l pgtest -c "psql -h /tmp/pgrun -U postgres -d bot -v ON_ERROR_STOP=1 -q -f ${file}"`,
+    { encoding: 'utf8' });
+  const n = await sql('select count(*) from vansale_jobs');
+  if (n !== '1') throw new Error(`เตรียมข้อมูลทดสอบไม่สำเร็จ: มีงานในคิว ${n} รายการ`);
+}
+
 async function main() {
+  await seed();
   console.log('1) SHADOW: บอทเสนอแต่ไม่เขียนอะไร');
   await setMode('SHADOW');
   globalThis.__mockOpts = {};

@@ -1,0 +1,21 @@
+name = "kc-fleet-vansale-pull"
+main = "worker.js"
+compatibility_date = "2026-12-01"
+
+# nodejs_compat is what lets the shared adapter code run here unchanged.
+compatibility_flags = ["nodejs_compat"]
+
+[triggers]
+# ทุกชั่วโมง ตรงนาทีที่ 20 — เลี่ยงนาที 0 ที่ทุกคนตั้งกันไว้
+crons = ["20 * * * *"]
+
+[vars]
+VANSALE_URL = "https://kcpetroleum.posvansale.com"
+VANSALE_BRANCHES = "A1"
+VANSALE_LOOKBACK_DAYS = "45"
+FLEET_BASE_URL = "https://kc-fleet.vercel.app"
+
+# ความลับไม่อยู่ในไฟล์นี้ ตั้งด้วยคำสั่ง:
+#   npx wrangler secret put VANSALE_USER
+#   npx wrangler secret put VANSALE_PASS
+#   npx wrangler secret put FLEET_API_KEY
