@@ -8,3 +8,7 @@ next-env.d.ts
 
 # ผลคอมไพล์ของเทสต์
 .test-build/
+
+# ของ wrangler ในเครื่อง
+worker/cloudflare/node_modules/
+worker/cloudflare/.wrangler/
