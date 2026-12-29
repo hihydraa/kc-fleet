@@ -4,6 +4,8 @@ import { q } from '@/lib/db';
 import { requireUser, canEdit } from '@/lib/auth';
 import { money, freshness } from '@/lib/credit';
 import ImportForm from './import-form';
+import CleanupForm from './cleanup-form';
+import { importedBranches } from '@/lib/invoice-cleanup';
 
 export const dynamic = 'force-dynamic';
 
@@ -73,6 +75,7 @@ export default async function Invoices({
         </div>
 
         {editable && <ImportForm />}
+        {me.role === 'SUPERADMIN' && <CleanupForm branches={await importedBranches()} />}
 
         <h2>ยอดค้างรายบริษัท</h2>
         <div className="card" style={{ padding: 0 }}>

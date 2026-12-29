@@ -106,6 +106,8 @@ node src/run.js
 node test/vansale-http.test.js                   # adapter กับ Vansale จำลอง
 node test/pull-e2e.test.js                       # ดึงครบวงจรเข้าฐานข้อมูลจริง
 node test/loop.test.js                           # ลูปบอท shadow/live/kill switch
+
+PASS=... python3 ../tests/ui/cleanup.test.py     # ปุ่มลบบิลทดสอบ ผ่านหน้าเว็บจริง
 ```
 (สองตัวหลังต้องมี `FLEET_BASE_URL` กับ `FLEET_API_KEY` และเซิร์ฟเวอร์รันอยู่)
 
