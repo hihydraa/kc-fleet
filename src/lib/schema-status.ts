@@ -10,7 +10,7 @@ export const REQUIRED = [
   '001_schema.sql', '003_auth.sql', '004_invoices.sql', '005_payments.sql',
   '007_allocations.sql', '008_fix_available.sql', '009_forecourt.sql',
   '011_portal.sql', '013_payment_intents.sql', '014_worker.sql',
-  '015_express.sql', '016_migrations.sql', '010_seed_pumps.sql',
+  '015_express.sql', '016_migrations.sql', '017_pump_view_limit.sql', '010_seed_pumps.sql',
 ];
 
 export type SchemaStatus = { ok: boolean; pending: string[]; unknown: boolean };

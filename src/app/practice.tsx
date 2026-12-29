@@ -34,7 +34,7 @@ export default function Practice({forecourt}: {forecourt: boolean}) {
         session={pump===i && (fill===1 || fill===2) ? {
           id:'SIM', pump_code:code, plate:'71-1101 กส', company_name:'สีดาขนส่ง (จำลอง)',
           vansale_customer_code:'SIM', tag_code:'SIM-71', status:fill===1?'READING':'FILLING',
-          credit_status_at_read:'GREEN', available_at_read:'73400', captured_at_read:at,
+          credit_status_at_read:'GREEN', available_at_read:'73400', credit_limit:'100000', captured_at_read:at,
           override:false, override_reason:null, staff:null, started_at:at
         }:null}/>)}</div>
       <div className="card">

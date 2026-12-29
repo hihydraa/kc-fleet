@@ -6,6 +6,7 @@ import { requireUser, canEdit } from '@/lib/auth';
 import { money, STATUS_LABEL, type CreditStatus } from '@/lib/credit';
 import PumpCard from './pump-card';
 import TapSimulator from './tap-simulator';
+import Kiosk from './kiosk';
 
 export const dynamic = 'force-dynamic';
 
@@ -14,15 +15,34 @@ export type Session = {
   company_name: string | null; vansale_customer_code: string | null;
   tag_code: string | null; credit_status_at_read: string | null;
   available_at_read: string | null; captured_at_read: string | null;
+  credit_limit: string | null;
   override: boolean; override_reason: string | null; staff: string | null;
   started_at: string;
 };
 type Point = { id: string; code: string; label: string; island: string | null };
 
-export default async function Forecourt({searchParams}: {searchParams: Promise<{practice?: string}>}) {
+export default async function Forecourt(
+  { searchParams }: { searchParams: Promise<{ practice?: string; kiosk?: string }> }
+) {
   const me = await requireUser();
   const editable = canEdit(me);
-  if ((await searchParams).practice === '1') {
+  const sp = await searchParams;
+
+  // Full-screen mode for the tablet at the pumps. No sidebar: nobody standing
+  // beside a tanker needs the Express worklist, and it was taking a fifth of
+  // the screen away from the number plate.
+  if (sp.kiosk === '1') {
+    const [points, live] = await Promise.all([
+      q<Point>(`select id, code, label, island from pump_points where active order by code`),
+      q<Session>(
+        `select * from pump_session_view where status in ('READING','FILLING')
+         order by started_at`
+      ),
+    ]);
+    return <Kiosk points={points} live={live} editable={editable} />;
+  }
+
+  if (sp.practice === '1') {
     return <div className="shell"><Nav active="/forecourt" user={me} /><main>
         <SchemaBanner /><Practice forecourt={true} /></main></div>;
   }
@@ -48,7 +68,10 @@ export default async function Forecourt({searchParams}: {searchParams: Promise<{
       <Nav active="/forecourt" user={me} />
       <main>
         <h1>จอหน้าลาน</h1>
-        <p><a href="/forecourt?practice=1">ทดลองด้วยข้อมูลจำลอง · ไม่บันทึกยอดจริง</a></p>
+        <p className="row" style={{ gap: 14, flexWrap: 'wrap' }}>
+          <a href="/forecourt?kiosk=1"><b>เปิดโหมดเต็มจอสำหรับแท็บเล็ตหน้าลาน →</b></a>
+          <a href="/forecourt?practice=1">ทดลองด้วยข้อมูลจำลอง · ไม่บันทึกยอดจริง</a>
+        </p>
         <p className="lede">
           รถแตะแท็ก จอขึ้นทะเบียน บริษัท และสถานะวงเงิน
           <b> ระบบไม่หยุดหัวจ่ายเอง พนักงานเป็นคนตัดสินใจ</b> แต่ถ้าเติมทั้งที่ขึ้นแดง ต้องระบุเหตุผลและชื่อผู้อนุมัติ
