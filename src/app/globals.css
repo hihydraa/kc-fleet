@@ -557,3 +557,18 @@ input[type=file]::file-selector-button:hover{background:#f2f6ff}
   .kiosk-row{grid-template-columns:1fr}
   .kpump-plate{font-size:34px}
 }
+
+/* นำเข้ารับชำระเข้า Vansale */
+.vssteps{font-size:12.5px;color:var(--dim);margin:12px 0 8px}
+.vsbtns{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}
+.vsbtns .dl{display:inline-block;padding:10px 16px;border-radius:8px;
+  background:var(--ok);color:#fff;font-weight:700;font-size:14px}
+.vsbtns .dl:hover{filter:brightness(.93);text-decoration:none}
+.vsbtns .dl.ghost{background:#fff;color:var(--dim);border:1px solid var(--line);font-weight:400}
+.vsconf{display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap;
+  border-top:1px solid var(--line);padding-top:12px}
+.vsconf label{display:flex;flex-direction:column;gap:3px;font-size:12.5px}
+.vsconf input{width:120px}
+
+.vsdone{background:#edf7f1;border:1px solid var(--ok);color:#15603a;
+  border-radius:10px;padding:12px 15px;margin-bottom:16px;font-size:14px}

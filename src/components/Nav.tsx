@@ -33,6 +33,8 @@ const ITEMS: Item[] = [
     icon: 'M2 5h20v14H2zM2 10h20M6 15h4' },
   { href: '/worker', label: 'บอท Vansale',
     icon: 'M9 3h6v3H9zM4 6h16v12H4zM8 10h.01M12 10h.01M16 10h.01M8 14h8' },
+  { href: '/vansale', label: 'นำเข้ารับชำระ Vansale',
+    icon: 'M12 3v10M8 9l4 4 4-4M4 17h16v4H4z' },
   { href: '/express', label: 'ตัดชำระใน Express',
     icon: 'M4 4h16v16H4zM8 9h8M8 13h8M8 17h4' },
   { href: '/banks', label: 'บัญชีรับเงิน',
@@ -42,7 +44,7 @@ const ITEMS: Item[] = [
 const GROUPS: { title: string; hrefs: string[] }[] = [
   { title: 'งานหน้าลาน',     hrefs: ['/', '/forecourt'] },
   { title: 'ข้อมูลหลัก',      hrefs: ['/companies', '/vehicles', '/tags'] },
-  { title: 'เครดิตและบัญชี', hrefs: ['/credit', '/invoices', '/slips', '/allocations', '/banks'] },
+  { title: 'เครดิตและบัญชี', hrefs: ['/credit', '/invoices', '/slips', '/allocations', '/vansale', '/banks'] },
 ];
 
 const GROUPED = new Set(GROUPS.flatMap((g) => g.hrefs));
